@@ -5,5 +5,5 @@
 // ============================================================
 window.PANEL_CONFIG = {
   SUPABASE_URL: "https://oaggczxuyqmouyyemmeb.supabase.co",
-  SUPABASE_ANON_KEY: "sb_secret_lESUrhZb5_wREvu55-T6JQ_I1JbXSkQ"
+  SUPABASE_ANON_KEY: "sb_publishable_x09cYKmFNRUl6-PfFbHgQg_u2vVe8JT"
 };
