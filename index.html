@@ -1,0 +1,300 @@
+<!doctype html>
+<html lang="ru"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Панель бота</title>
+<style>
+:root{--bg:#1e1f22;--panel:#2b2d31;--panel2:#35373c;--text:#dbdee1;--muted:#949ba4;--accent:#5865f2;--green:#23a55a;--red:#da373c;--border:#3f4147}
+*{box-sizing:border-box}body{margin:0;font-family:"Segoe UI",system-ui,sans-serif;background:var(--bg);color:var(--text)}
+header{display:flex;align-items:center;gap:12px;padding:12px 20px;background:var(--panel);border-bottom:1px solid var(--border)}
+header img{width:42px;height:42px;border-radius:50%;background:var(--bg)}
+.dot{width:10px;height:10px;border-radius:50%;display:inline-block;background:var(--red)}.dot.on{background:var(--green)}
+nav{display:flex;gap:4px;padding:8px 20px;background:var(--panel);flex-wrap:wrap;border-bottom:1px solid var(--border)}
+nav button{background:none;border:none;color:var(--muted);padding:8px 14px;border-radius:6px;cursor:pointer;font-size:14px}
+nav button.active,nav button:hover{background:var(--panel2);color:var(--text)}
+main{padding:20px;max-width:1200px;margin:0 auto}.tab{display:none}.tab.active{display:block}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:12px}
+.card{background:var(--panel);border:1px solid var(--border);border-radius:10px;padding:16px}
+h3{margin:0 0 10px;font-size:12px;text-transform:uppercase;color:var(--muted);letter-spacing:.5px}
+.big{font-size:20px;font-weight:600}.sub{font-size:12px;color:var(--muted)}
+label{display:block;font-size:12px;color:var(--muted);margin:12px 0 4px;text-transform:uppercase}
+input,select,textarea{width:100%;background:var(--bg);border:1px solid var(--border);color:var(--text);padding:9px 10px;border-radius:6px;font-size:14px;font-family:inherit}
+textarea{min-height:130px;resize:vertical}
+.btn{background:var(--accent);color:#fff;border:none;padding:9px 14px;border-radius:6px;cursor:pointer;font-size:14px;margin:10px 6px 0 0}
+.btn:hover{filter:brightness(1.12)}.btn.red{background:var(--red)}.btn.green{background:var(--green)}.btn.gray{background:#4e5058}
+.row{display:flex;gap:12px;flex-wrap:wrap}.row>*{flex:1;min-width:200px}
+label.check{display:flex;align-items:center;gap:8px;text-transform:none;font-size:14px;color:var(--text);margin:6px 0;cursor:pointer}label.check input{width:auto}
+.members{max-height:600px;overflow:auto;margin-top:8px}
+.m{display:flex;align-items:center;gap:10px;padding:7px;border-radius:6px;cursor:pointer}.m:hover,.m.sel{background:var(--panel2)}
+.m img{width:32px;height:32px;border-radius:50%;background:var(--bg)}
+.chip{display:inline-block;padding:1px 6px;border-radius:4px;background:var(--accent);font-size:10px;color:#fff;vertical-align:middle}
+.roles{max-height:260px;overflow:auto;border:1px solid var(--border);border-radius:6px;padding:4px 10px}
+#console{background:#111214;border-radius:8px;padding:12px;height:65vh;overflow:auto;font-family:Consolas,monospace;font-size:13px;white-space:pre-wrap;word-break:break-word}
+#console .t{color:var(--muted)}
+#toast{position:fixed;right:20px;bottom:20px;display:flex;flex-direction:column;gap:8px;z-index:9}
+#toast div{background:var(--panel2);border-left:4px solid var(--green);padding:10px 14px;border-radius:6px;box-shadow:0 4px 12px #0007;max-width:400px}
+#toast div.err{border-color:var(--red)}
+.split{display:grid;grid-template-columns:360px 1fr;gap:16px}@media(max-width:850px){.split{grid-template-columns:1fr}}
+.hidden{display:none!important}a{color:#00a8fc}hr{border:none;border-top:1px solid var(--border);margin:16px 0}
+#login{max-width:380px;margin:12vh auto;background:var(--panel);border:1px solid var(--border);border-radius:12px;padding:28px}
+#login h1{margin:0 0 6px;font-size:22px}.hbtn{background:var(--panel2);color:var(--text);border:none;padding:8px 12px;border-radius:6px;cursor:pointer;margin-left:8px}
+</style>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script src="config.js"></script></head><body>
+<div id="login" class="hidden"><h1>🤖 Панель бота</h1><p class="sub">Вход только для администраторов</p>
+<div id="cfgWarn" class="hidden" style="color:#f0b232;margin:10px 0">⚠️ Не заполнен config.js (адрес и ключ Supabase).</div>
+<label>Email</label><input id="lEmail" type="email" autocomplete="username">
+<label>Пароль</label><input id="lPass" type="password" autocomplete="current-password" onkeydown="if(event.key==='Enter')login()">
+<button class="btn" style="width:100%;margin-top:18px" onclick="login()">Войти</button></div>
+<div id="app" class="hidden">
+<header><img id="bAvatar" alt=""><div><div class="big" id="bName">…</div>
+<div class="sub"><span class="dot" id="bDot"></span> <span id="bState">подключение…</span> · пинг <span id="bPing">—</span></div></div>
+<div style="margin-left:auto;display:flex;align-items:center"><select id="guildSel" title="Сервер" style="min-width:220px"></select><button class="hbtn" onclick="refreshGuild()" title="Обновить данные сервера">🔄</button><button class="hbtn" onclick="logout()">Выйти</button></div></header>
+<nav id="nav">
+<button data-tab="status" class="active">📊 Статус</button><button data-tab="voice">🎧 Войс</button>
+<button data-tab="logs">📝 Каналы логов</button><button data-tab="send">💬 Сообщения</button>
+<button data-tab="mod">🛠️ Модерация</button><button data-tab="console">🖥️ Консоль</button></nav>
+<main>
+<section class="tab active" id="tab-status"><div class="grid" id="statusGrid"></div></section>
+
+<section class="tab" id="tab-voice"><div class="card" style="max-width:580px"><h3>Голосовой канал бота</h3>
+<div id="voiceNow" class="sub"></div>
+<label>Канал (на выбранном сервере)</label><select id="voiceSel"></select>
+<label class="check"><input type="checkbox" id="vMute"> 🔇 Микрофон выключен (мут)</label>
+<label class="check"><input type="checkbox" id="vDeaf"> 🔕 Звук выключен (наушники)</label>
+<button class="btn" onclick="saveVoice()">💾 Сохранить и применить</button><button class="btn gray" onclick="reconnectVoice()">🔄 Переподключить</button>
+</div></section>
+
+<section class="tab" id="tab-logs"><div class="card" style="max-width:660px"><h3>Куда бот пишет логи</h3>
+<div id="logFields"></div><button class="btn" onclick="saveLogs()">💾 Сохранить</button>
+<p class="sub">✅ — вебхук в канале работает, ❌ — канал не найден или нет прав «Управлять вебхуками».</p></div></section>
+
+<section class="tab" id="tab-send"><div class="card" style="max-width:740px"><h3>Отправить сообщение</h3>
+<label>Канал</label><select id="sendCh"></select>
+<label>От чьего имени</label>
+<div class="row">
+<label class="check"><input type="radio" name="mode" value="bot" checked> 🤖 От бота</label>
+<label class="check"><input type="radio" name="mode" value="member"> 👤 Как участник сервера</label>
+<label class="check"><input type="radio" name="mode" value="custom"> ✏️ Своё имя и аватар</label></div>
+<div id="modeMember" class="hidden"><label>Участник (берутся его ник и аватарка)</label>
+<input id="sendMemberSearch" placeholder="поиск…" oninput="fillSendMembers()"><select id="sendMember" size="6" style="margin-top:6px"></select></div>
+<div id="modeCustom" class="hidden"><div class="row"><div><label>Имя</label><input id="sendName"></div>
+<div><label>Ссылка на аватарку (необязательно)</label><input id="sendAvatar" placeholder="https://…"></div></div></div>
+<div id="modeBot"><label>Ответить на сообщение — ID (необязательно)</label><input id="sendReply"></div>
+<label>Текст</label><textarea id="sendText" maxlength="2000" placeholder="Можно Markdown Discord, упоминания вида &lt;@ID&gt;"></textarea>
+<label class="check"><input type="checkbox" id="sendEveryone"> Разрешить пинг @everyone / @here</label>
+<button class="btn" onclick="sendMsg()">📨 Отправить</button> <span id="sendResult" class="sub"></span>
+<p class="sub">Режимы «Как участник» и «Своё имя» отправляют через вебхук — в Discord у сообщения будет метка «APP/БОТ».</p>
+</div></section>
+
+<section class="tab" id="tab-mod"><div class="split">
+<div class="card"><h3>Участники <span id="mCount"></span></h3>
+<input id="mSearch" placeholder="поиск по нику или ID" oninput="renderMembers()"><div class="members" id="mList"></div></div>
+<div><div class="card" id="mPanel"><p class="sub">Выберите участника слева</p></div>
+<div class="card" style="margin-top:16px"><h3>Баны</h3>
+<div class="row"><div><label>Забанить по ID (даже если человека нет на сервере)</label><input id="banId" placeholder="ID пользователя"></div></div>
+<button class="btn red" onclick="banById()">🔨 Забанить по ID</button><button class="btn gray" onclick="loadBans()">📋 Показать баны</button>
+<div id="banList"></div></div></div></div></section>
+
+<section class="tab" id="tab-console"><div class="card"><h3>Консоль бота</h3>
+<label class="check"><input type="checkbox" id="autoScroll" checked> Автопрокрутка</label><div id="console"></div></div></section>
+</main>
+
+
+</div>
+<div id="toast"></div>
+<script>
+const $=s=>document.querySelector(s);
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const sleep=ms=>new Promise(r=>setTimeout(r,ms));
+const CFG=window.PANEL_CONFIG||{};
+let sb=null;
+try{if(CFG.SUPABASE_URL&&CFG.SUPABASE_URL.startsWith('https://')&&!CFG.SUPABASE_URL.includes('ВАШ'))sb=window.supabase.createClient(CFG.SUPABASE_URL,CFG.SUPABASE_ANON_KEY)}catch(e){console.error(e)}
+let S=null,G=null,gid=localStorage.getItem('gid')||null,selMember=null,consoleLast=0,timers=[];
+
+function toast(m,ok=true){const d=document.createElement('div');if(!ok)d.className='err';d.textContent=m;$('#toast').appendChild(d);setTimeout(()=>d.remove(),5000)}
+async function run(fn){try{await fn()}catch(e){toast(e.message,false)}}
+const opt=(id,txt,sel)=>`<option value="${esc(id)}"${sel?' selected':''}>${esc(txt)}</option>`;
+const chName=c=>(c.category?c.category+' / ':'')+c.name;
+const mode=()=>document.querySelector('input[name=mode]:checked').value;
+const reason=()=>{const r=$('#mReason');return r?r.value:''};
+
+// ---------- Supabase ----------
+async function getState(key){
+  const {data,error}=await sb.from('bot_state').select('data,updated_at').eq('key',key).maybeSingle();
+  if(error)throw new Error(error.message);return data}
+async function cmd(action,payload={},timeout=30000){
+  const {data,error}=await sb.from('bot_commands').insert({action,payload}).select('id').single();
+  if(error)throw new Error(error.message);
+  const id=data.id,t0=Date.now();
+  while(Date.now()-t0<timeout){
+    await sleep(900);
+    const {data:r,error:e}=await sb.from('bot_commands').select('status,result').eq('id',id).single();
+    if(e)throw new Error(e.message);
+    if(r.status==='done')return r.result||{};
+    if(r.status==='error'||r.status==='expired')throw new Error((r.result&&r.result.error)||'Ошибка');
+  }
+  throw new Error('Бот не ответил за 30 сек — он запущен на хостинге?')}
+
+// ---------- вход ----------
+function showLogin(){$('#app').classList.add('hidden');$('#login').classList.remove('hidden');timers.forEach(clearInterval);timers=[]}
+async function login(){
+  if(!sb)return toast('Не заполнен config.js',false);
+  const {error}=await sb.auth.signInWithPassword({email:$('#lEmail').value.trim(),password:$('#lPass').value});
+  if(error)return toast('Неверный email или пароль',false);
+  await afterLogin()}
+async function logout(){await sb.auth.signOut();showLogin()}
+async function afterLogin(){
+  const {data,error}=await sb.rpc('is_panel_admin');
+  if(error||!data){toast('У этого аккаунта нет доступа к панели',false);await sb.auth.signOut();showLogin();return}
+  $('#login').classList.add('hidden');$('#app').classList.remove('hidden');
+  pollStatus();timers.push(setInterval(pollStatus,5000));
+  await loadConsoleInitial();timers.push(setInterval(pollConsole,3000))}
+
+// ---------- навигация ----------
+document.querySelectorAll('#nav button').forEach(b=>b.onclick=()=>{
+  document.querySelectorAll('#nav button').forEach(x=>x.classList.toggle('active',x===b));
+  document.querySelectorAll('.tab').forEach(t=>t.classList.toggle('active',t.id==='tab-'+b.dataset.tab));
+  if(['voice','logs','send','mod'].includes(b.dataset.tab))run(loadGuild)});
+document.querySelectorAll('input[name=mode]').forEach(r=>r.onchange=()=>{const m=mode();
+  $('#modeMember').classList.toggle('hidden',m!=='member');$('#modeCustom').classList.toggle('hidden',m!=='custom');$('#modeBot').classList.toggle('hidden',m!=='bot')});
+$('#guildSel').onchange=e=>{gid=e.target.value;localStorage.setItem('gid',gid);selMember=null;run(loadGuild)};
+
+function fmtUp(s){s=Math.max(0,s);const d=Math.floor(s/86400),h=Math.floor(s%86400/3600),m=Math.floor(s%3600/60);return (d?d+' д ':'')+h+' ч '+m+' мин'}
+
+// ---------- статус ----------
+async function loadStatus(){
+  const row=await getState('status');
+  if(!row){$('#bName').textContent='Бот ещё ни разу не подключался';$('#bState').textContent='не в сети';$('#bDot').classList.remove('on');return}
+  S=row.data;
+  const age=(Date.now()-new Date(row.updated_at).getTime())/1000;
+  const online=S.online&&age<45;
+  $('#bName').textContent=S.user||'Бот';if(S.avatar)$('#bAvatar').src=S.avatar;
+  $('#bDot').classList.toggle('on',online);$('#bState').textContent=online?'онлайн':'не в сети (последний раз '+new Date(row.updated_at).toLocaleString()+')';
+  $('#bPing').textContent=online&&S.ping!=null?S.ping+' мс':'—';
+  const gs=$('#guildSel'),ids=S.guilds.map(g=>g.id).join();
+  if(gs.dataset.ids!==ids){gs.dataset.ids=ids;gs.innerHTML=S.guilds.map(g=>opt(g.id,g.name)).join('');
+    if(!gid||!S.guilds.some(g=>g.id===gid))gid=(S.voice.guild_id&&S.guilds.some(g=>g.id===S.voice.guild_id))?S.voice.guild_id:((S.guilds[0]||{}).id||null);
+    if(gid){gs.value=gid;await loadGuild()}}
+  const v=S.voice,wh=Object.entries(S.webhooks_ok).map(([k,ok])=>`${ok?'✅':'❌'} ${esc(k)}`).join('<br>');
+  const up=online?fmtUp((Date.now()-new Date(S.started).getTime())/1000):'—';
+  $('#statusGrid').innerHTML=`
+  <div class="card"><h3>Статус</h3><div class="big">${online?'🟢 Онлайн':'🔴 Не в сети'}</div></div>
+  <div class="card"><h3>Пинг</h3><div class="big">${online&&S.ping!=null?S.ping+' мс':'—'}</div></div>
+  <div class="card"><h3>Работает</h3><div class="big">${up}</div></div>
+  <div class="card"><h3>Серверы</h3><div class="big">${S.guilds.length}</div><div class="sub">${S.guilds.map(g=>esc(g.name)+' — '+g.members+' чел.').join('<br>')}</div></div>
+  <div class="card"><h3>Войс</h3><div class="big">${v.in_channel?'🎧 '+esc(v.channel_name):'⚠️ не в канале'}</div>
+   <div class="sub">${v.self_mute?'🔇 мут':'🎙️ микрофон вкл'} · ${v.self_deaf?'🔕 звук выкл':'🔊 звук вкл'}${v.current&&!v.in_channel?'<br>сейчас: '+esc(v.current):''}</div></div>
+  <div class="card"><h3>Вебхуки логов</h3><div class="sub">${wh}</div></div>`;
+  $('#voiceNow').innerHTML=`Сейчас: ${v.in_channel?'🎧 <b>'+esc(v.channel_name)+'</b>':'⚠️ не в канале'} · ID ${esc(v.channel_id)}`;
+}
+function pollStatus(){loadStatus().catch(e=>{$('#bDot').classList.remove('on');$('#bState').textContent='ошибка: '+e.message})}
+
+// ---------- данные сервера ----------
+async function loadGuild(){if(!gid||!S)return;
+  let row=await getState('guild:'+gid);
+  if(!row){await cmd('refresh',{guild_id:gid});row=await getState('guild:'+gid)}
+  if(!row)throw new Error('Нет данных сервера');
+  G=row.data;fillVoice();fillLogs();fillSendCh();fillSendMembers();renderMembers();renderMemberPanel()}
+async function refreshGuild(){await run(async()=>{await cmd('refresh',{guild_id:gid});await loadStatus();await loadGuild();toast('🔄 Обновлено')})}
+
+function fillVoice(){const v=S.voice,cur=v.channel_id;
+  let h=G.voice.map(c=>opt(c.id,'🔊 '+chName(c)+(c.members?` (${c.members})`:''),c.id===cur)).join('');
+  if(!G.voice.some(c=>c.id===cur))h=opt(cur,'(другой сервер) '+(v.channel_name||cur),true)+h;
+  $('#voiceSel').innerHTML=h;$('#vMute').checked=v.self_mute;$('#vDeaf').checked=v.self_deaf}
+const LOGNAMES={voice_join_leave:'🎙️ Входы/выходы (войс и сервер)',voice_moves:'🔀 Перекиды по войсу',message_changes:'✏️ Изменения и удаления сообщений',mod_actions:'🔨 Модерация, роли, каналы',other:'📌 Прочее'};
+function fillLogs(){const ids=S.channel_ids;
+  $('#logFields').innerHTML=Object.keys(ids).map(k=>{const cur=ids[k];
+    let h=G.text.map(c=>opt(c.id,'# '+chName(c),c.id===cur)).join('');
+    if(!G.text.some(c=>c.id===cur))h=opt(cur,'(не на этом сервере) '+cur,true)+h;
+    return `<label>${S.webhooks_ok[k]?'✅':'❌'} ${esc(LOGNAMES[k]||k)}</label><select data-key="${esc(k)}">${h}</select>`}).join('')}
+function fillSendCh(){const cur=$('#sendCh').value;$('#sendCh').innerHTML=G.text.map(c=>opt(c.id,'# '+chName(c),c.id===cur)).join('')}
+function fillSendMembers(){if(!G)return;const q=$('#sendMemberSearch').value.toLowerCase(),cur=$('#sendMember').value;
+  $('#sendMember').innerHTML=G.members.filter(m=>!q||m.display.toLowerCase().includes(q)||m.name.toLowerCase().includes(q)).slice(0,300)
+   .map(m=>opt(m.id,m.display+' (@'+m.name+')',m.id===cur)).join('')}
+
+// ---------- действия ----------
+async function saveVoice(){await run(async()=>{
+  await cmd('voice_set',{channel_id:$('#voiceSel').value,self_mute:$('#vMute').checked,self_deaf:$('#vDeaf').checked});
+  toast('✅ Настройки войса применены');await loadStatus()})}
+async function reconnectVoice(){await run(async()=>{await cmd('voice_reconnect');toast('🔄 Переподключаюсь…');setTimeout(pollStatus,5000)})}
+async function saveLogs(){await run(async()=>{const ch={};
+  document.querySelectorAll('#logFields select').forEach(s=>ch[s.dataset.key]=s.value);
+  await cmd('logchannels_set',{channels:ch});toast('✅ Каналы логов сохранены');await loadStatus();fillLogs()})}
+async function sendMsg(){await run(async()=>{const m=mode();
+  const b={channel_id:$('#sendCh').value,content:$('#sendText').value,mode:m,allow_everyone:$('#sendEveryone').checked};
+  if(m==='member'){b.member_id=$('#sendMember').value;if(!b.member_id)throw new Error('Выберите участника')}
+  if(m==='custom'){b.username=$('#sendName').value;b.avatar_url=$('#sendAvatar').value}
+  if(m==='bot'&&$('#sendReply').value.trim())b.reply_to=$('#sendReply').value.trim();
+  const r=await cmd('send',b);toast('✅ Отправлено');$('#sendText').value='';
+  $('#sendResult').innerHTML=`<a href="${esc(r.url)}" target="_blank" rel="noopener">открыть сообщение в Discord</a>`})}
+
+function renderMembers(){if(!G)return;const q=$('#mSearch').value.toLowerCase().trim();
+  const list=G.members.filter(m=>!q||m.id.includes(q)||m.display.toLowerCase().includes(q)||m.name.toLowerCase().includes(q));
+  $('#mCount').textContent='('+G.members.length+')';
+  $('#mList').innerHTML=list.slice(0,300).map(m=>`<div class="m${m.id===selMember?' sel':''}" data-id="${m.id}"><img src="${esc(m.avatar||'')}" alt="">
+   <div><div>${esc(m.display)} ${m.bot?'<span class="chip">BOT</span>':''}</div><div class="sub">@${esc(m.name)}${m.voice?' · 🎧 '+esc(m.voice):''}${m.timeout?' · 🔇 таймаут':''}</div></div></div>`).join('')
+   +(list.length>300?`<p class="sub">…ещё ${list.length-300}, уточните поиск</p>`:'');
+  document.querySelectorAll('#mList .m').forEach(d=>d.onclick=()=>{selMember=d.dataset.id;renderMembers();renderMemberPanel()})}
+
+function renderMemberPanel(){const p=$('#mPanel'),m=G&&G.members.find(x=>x.id===selMember);
+  if(!m){p.innerHTML='<p class="sub">Выберите участника слева</p>';return}
+  const tos=[[5,'5 минут'],[10,'10 минут'],[60,'1 час'],[360,'6 часов'],[1440,'1 день'],[10080,'7 дней'],[40320,'28 дней']];
+  p.innerHTML=`<div class="m" style="cursor:default"><img src="${esc(m.avatar||'')}" style="width:56px;height:56px" alt="">
+   <div><div class="big">${esc(m.display)} ${m.bot?'<span class="chip">BOT</span>':''}</div>
+   <div class="sub">@${esc(m.name)} · ID ${m.id}${m.voice?' · 🎧 '+esc(m.voice):''}${m.timeout?' · 🔇 таймаут до '+new Date(m.timeout).toLocaleString():''}</div></div></div>
+  <label>Причина (попадёт в журнал аудита)</label><input id="mReason" placeholder="необязательно">
+  <hr><h3>Роли — галочка = выдать, снять галочку = забрать</h3>
+  <div class="roles">${G.roles.filter(r=>!r.everyone).map(r=>`<label class="check"><input type="checkbox" data-role="${r.id}" ${m.roles.includes(r.id)?'checked':''} ${r.editable?'':'disabled'}>
+   <span style="color:${r.color||'var(--muted)'}">●</span> ${esc(r.name)}${r.editable?'':' <span class="sub">(недоступна боту)</span>'}</label>`).join('')}</div>
+  <div class="row"><div><label>Ник на сервере</label><input id="mNick" value="${esc(m.nick||'')}" placeholder="пусто — сбросить"></div></div>
+  <button class="btn" onclick="mod('nick',{nick:$('#mNick').value})">✏️ Сменить ник</button>
+  <hr><h3>Наказания</h3>
+  <div class="row"><div><label>Таймаут</label><select id="mTo">${tos.map(([v,t])=>opt(v,t)).join('')}</select></div>
+   <div><label>При бане удалить сообщения за</label><select id="mBanDays">${[[0,'не удалять'],[1,'1 день'],[7,'7 дней']].map(([v,t])=>opt(v,t)).join('')}</select></div></div>
+  <button class="btn" onclick="mod('timeout',{minutes:+$('#mTo').value})">🔇 Таймаут</button><button class="btn gray" onclick="mod('untimeout')">🔊 Снять таймаут</button>
+  <button class="btn red" onclick="confirmMod('kick')">👢 Кикнуть</button><button class="btn red" onclick="confirmMod('ban',{delete_days:+$('#mBanDays').value})">🔨 Забанить</button>
+  <hr><h3>Голосовой</h3>
+  <div class="row"><div><label>Переместить в</label><select id="mMove">${G.voice.map(c=>opt(c.id,'🔊 '+chName(c))).join('')}</select></div></div>
+  <button class="btn" onclick="mod('voice_move',{channel_id:$('#mMove').value})">🔀 Переместить</button><button class="btn gray" onclick="mod('voice_kick')">⏏️ Отключить</button>
+  <button class="btn gray" onclick="mod('mute')">🔇 Серв. мут</button><button class="btn gray" onclick="mod('unmute')">🎙️ Снять мут</button>
+  <button class="btn gray" onclick="mod('deafen')">🔕 Выкл. звук</button><button class="btn gray" onclick="mod('undeafen')">🔊 Вкл. звук</button>`;
+  p.querySelectorAll('input[data-role]').forEach(el=>el.onchange=()=>toggleRole(el.dataset.role,el))}
+
+async function mod(action,extra={}){await run(async()=>{
+  const r=await cmd('mod',Object.assign({guild_id:gid,action,member_id:selMember,reason:reason()},extra));
+  toast('✅ '+r.message);await loadGuild()})}
+function confirmMod(action,extra){const m=G.members.find(x=>x.id===selMember);
+  if(confirm((action==='kick'?'Кикнуть ':'Забанить ')+(m?m.display:'')+'?'))mod(action,extra)}
+async function toggleRole(rid,el){el.disabled=true;try{
+  const r=await cmd('mod',{guild_id:gid,action:el.checked?'role_add':'role_remove',member_id:selMember,role_id:rid,reason:reason()});
+  toast('✅ '+r.message);const m=G.members.find(x=>x.id===selMember);
+  if(m){m.roles=el.checked?m.roles.concat(rid):m.roles.filter(x=>x!==rid)}
+ }catch(e){el.checked=!el.checked;toast(e.message,false)}finally{el.disabled=false}}
+
+async function loadBans(){await run(async()=>{const r=await cmd('list_bans',{guild_id:gid});
+  $('#banList').innerHTML=r.bans.length?r.bans.map(b=>`<div class="m" style="cursor:default"><div style="flex:1"><div>${esc(b.name)}</div>
+   <div class="sub">ID ${b.id}${b.reason?' · '+esc(b.reason):''}</div></div><button class="btn green" data-unban="${b.id}">Разбанить</button></div>`).join(''):'<p class="sub">Банов нет</p>';
+  document.querySelectorAll('[data-unban]').forEach(bt=>bt.onclick=()=>unban(bt.dataset.unban))})}
+async function unban(id){await run(async()=>{await cmd('mod',{guild_id:gid,action:'unban',user_id:id});toast('✅ Разбанен');await loadBans()})}
+async function banById(){const id=$('#banId').value.trim();
+  if(!/^\d{15,21}$/.test(id))return toast('Неверный ID',false);if(!confirm('Забанить '+id+'?'))return;
+  await run(async()=>{await cmd('mod',{guild_id:gid,action:'ban',user_id:id,reason:''});toast('✅ Забанен');$('#banId').value='';await loadBans()})}
+
+// ---------- консоль ----------
+function addConsole(rows){if(!rows.length)return;const c=$('#console');
+  c.insertAdjacentHTML('beforeend',rows.map(l=>`<div>${esc(l.line)}</div>`).join(''));
+  consoleLast=rows[rows.length-1].id;while(c.children.length>1500)c.firstChild.remove();
+  if($('#autoScroll').checked)c.scrollTop=c.scrollHeight}
+async function loadConsoleInitial(){try{
+  const {data,error}=await sb.from('bot_console').select('id,line').order('id',{ascending:false}).limit(300);
+  if(!error){$('#console').innerHTML='';addConsole((data||[]).reverse())}}catch(e){}}
+async function pollConsole(){try{
+  const {data,error}=await sb.from('bot_console').select('id,line').gt('id',consoleLast).order('id',{ascending:true}).limit(500);
+  if(!error)addConsole(data||[])}catch(e){}}
+
+// ---------- старт ----------
+(async()=>{
+  if(!sb){$('#cfgWarn').classList.remove('hidden');showLogin();return}
+  const {data:{session}}=await sb.auth.getSession();
+  if(session)await afterLogin();else showLogin();
+})();
+</script></body></html>
