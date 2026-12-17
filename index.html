@@ -1,6 +1,6 @@
 <!doctype html>
 <html lang="ru"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Панель бота</title>
+<title>ASTRA — Панель управления</title>
 <style>
 /* ============ тема ============ */
 :root{
@@ -251,10 +251,11 @@ hr{border:none;border-top:1px solid var(--border);margin:20px 0}
 @media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
 </style>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-<script src="config.js"></script><link rel="stylesheet" href="studio.css">
+<script src="config.js"></script><link rel="stylesheet" href="studio.css?v=3.0">
+<link rel="stylesheet" href="astra-v3.css?v=3.0">
 </head><body>
 <div class="bg-fx" aria-hidden="true"><span></span><span></span><span></span></div>
-<div id="login" class="hidden"><h1>🤖 Панель бота</h1><p class="sub">Вход только для администраторов</p>
+<div id="login" class="hidden"><div class="v3-brand">ASTRA / CONTROL</div><h1>Панель управления</h1><p class="sub">Войдите в административную панель сервера</p>
 <div id="cfgWarn" class="hidden" style="color:#f0b232;margin:10px 0">⚠️ Не заполнен config.js (адрес и ключ Supabase).</div>
 <label>Email</label><input id="lEmail" type="email" autocomplete="username">
 <label>Пароль</label><input id="lPass" type="password" autocomplete="current-password" onkeydown="if(event.key==='Enter')login()">
@@ -264,41 +265,47 @@ hr{border:none;border-top:1px solid var(--border);margin:20px 0}
 <div class="sub"><span class="dot" id="bDot"></span> <span id="bState">подключение…</span> · пинг <span id="bPing">—</span></div></div>
 <div style="margin-left:auto;display:flex;align-items:center"><select id="guildSel" title="Сервер" style="min-width:220px"></select><button class="hbtn" onclick="refreshGuild()" title="Обновить данные сервера">🔄</button><button class="hbtn" onclick="logout()">Выйти</button></div></header>
 
+
 <nav id="nav">
 
-<button data-tab="status" class="active">
-📊 Статус
-</button>
+  <button data-tab="status" class="active">
+    📊 Статус
+  </button>
 
-<button data-tab="voice">
-🎧 Войс
-</button>
+  <button data-tab="voice">
+    🎧 Войс
+  </button>
 
-<button data-tab="music">
-🎵 Музыка
-</button>
+  <button data-tab="events">
+    📋 Логи
+  </button>
 
-<button data-tab="logs">
-📝 Каналы логов
-</button>
+  <button data-tab="logs">
+    📝 Каналы логов
+  </button>
 
-<button data-tab="send">
-💬 Сообщения
-</button>
+  <button data-tab="send">
+    💬 Сообщения
+  </button>
 
-<button data-tab="studio">
-🪝 Вебхуки
-</button>
+  <button data-tab="studio">
+    🪝 Вебхуки
+  </button>
 
-<button data-tab="mod">
-🛠️ Модерация
-</button>
+  <button data-tab="mod">
+    🛠️ Модерация
+  </button>
 
-<button data-tab="console">
-🖥️ Консоль
-</button>
+  <button data-tab="music">
+    🎵 Музыка
+  </button>
+
+  <button data-tab="console">
+    🖥️ Консоль
+  </button>
 
 </nav>
+
 
 <main>
 <section class="tab active" id="tab-status"><div class="grid" id="statusGrid"></div></section>
@@ -393,6 +400,56 @@ hr{border:none;border-top:1px solid var(--border);margin:20px 0}
     type="range" min="0" max="100" value="70">
 
   <div id="musicError" class="v2-error hidden"></div>
+
+<div class="v3-audio-panel">
+
+  <div class="v3-audio-heading">
+
+    <span>ДИАГНОСТИКА ЗВУКА</span>
+
+    <span id="v3AudioState">
+      Ожидание
+    </span>
+
+  </div>
+
+  <div class="v3-meter">
+
+    <div id="v3AudioMeter"></div>
+
+  </div>
+
+  <p id="v3AudioInfo" class="sub">
+
+    Для проверки зайдите в голосовой канал бота.
+
+  </p>
+
+  <button
+    id="v3SoundTest"
+    class="btn gray full-v2">
+
+    🔊 Проверить звук
+
+  </button>
+
+  <button
+    onclick="reconnectVoice()"
+    class="btn gray full-v2">
+
+    Переподключить голосовой канал
+
+  </button>
+
+  <p class="sub">
+
+    Тест воспроизводит три коротких сигнала.
+    Текущая композиция будет остановлена.
+
+  </p>
+
+</div>
+
 
 </div>
 
@@ -600,6 +657,151 @@ hr{border:none;border-top:1px solid var(--border);margin:20px 0}
 </div>
 </section>
 
+
+<section class="tab" id="tab-events">
+
+  <div class="v2-title">
+
+    <div>
+      <small>SERVER / ACTIVITY</small>
+      <h1>Журнал событий</h1>
+      <p>
+        История действий участников и администрации
+      </p>
+    </div>
+
+    <span class="v3-live">
+      ● LIVE
+    </span>
+
+  </div>
+
+  <div class="v3-stat-row">
+
+    <div class="card v3-stat">
+      <small>НАЙДЕНО СОБЫТИЙ</small>
+      <strong id="eventTotal">—</strong>
+    </div>
+
+    <div class="card v3-stat">
+      <small>ЗАГРУЖЕНО</small>
+      <strong id="eventLoaded">0</strong>
+    </div>
+
+    <div class="card v3-stat">
+      <small>ХРАНЕНИЕ</small>
+      <strong>30 дней</strong>
+    </div>
+
+  </div>
+
+  <div class="card v3-filter-card">
+
+    <div class="v3-filter-grid">
+
+      <div>
+
+        <label for="eventSearch">
+          Поиск по журналу
+        </label>
+
+        <input
+          id="eventSearch"
+          maxlength="150"
+          placeholder="Ник, ID, канал или текст…">
+
+      </div>
+
+      <div>
+
+        <label for="eventCategory">
+          Категория
+        </label>
+
+        <select id="eventCategory">
+
+          <option value="">
+            Все категории
+          </option>
+
+          <option value="voice_join_leave">
+            Входы и выходы
+          </option>
+
+          <option value="voice_moves">
+            Голосовые перемещения
+          </option>
+
+          <option value="message_changes">
+            Сообщения
+          </option>
+
+          <option value="mod_actions">
+            Администрирование
+          </option>
+
+          <option value="other">
+            Остальные события
+          </option>
+
+        </select>
+
+      </div>
+
+      <div>
+        <label for="eventFrom">От даты</label>
+        <input type="date" id="eventFrom">
+      </div>
+
+      <div>
+        <label for="eventTo">До даты</label>
+        <input type="date" id="eventTo">
+      </div>
+
+    </div>
+
+    <div class="v3-event-actions">
+
+      <button class="btn" id="eventRefresh">
+        Обновить
+      </button>
+
+      <button class="btn gray" id="eventReset">
+        Сбросить фильтры
+      </button>
+
+      <button class="btn gray" id="eventExport">
+        Экспорт JSON
+      </button>
+
+      <label class="check">
+
+        <input type="checkbox"
+          id="eventAuto"
+          checked>
+
+        Автообновление
+
+      </label>
+
+    </div>
+
+    <div id="eventInfo" class="sub"></div>
+
+  </div>
+
+  <div id="eventList" class="v3-events"></div>
+
+  <button
+    class="btn gray v3-more hidden"
+    id="eventMore">
+
+    Загрузить ещё
+
+  </button>
+
+</section>
+
 </main>
 
 
@@ -636,7 +838,7 @@ async function cmd(action,payload={},timeout=30000){
     if(r.status==='done')return r.result||{};
     if(r.status==='error'||r.status==='expired')throw new Error((r.result&&r.result.error)||'Ошибка');
   }
-  throw new Error('Бот не ответил за 30 сек — он запущен на хостинге?')}
+  throw new Error('Не удалось дождаться ответа бота. Проверьте консоль.')}
 
 // ---------- вход ----------
 function showLogin(){$('#app').classList.add('hidden');$('#login').classList.remove('hidden');timers.forEach(clearInterval);timers=[]}
@@ -647,6 +849,8 @@ async function login(){
   await afterLogin()}
 async function logout(){await sb.auth.signOut();showLogin()}
 async function afterLogin(){
+  timers.forEach(clearInterval);
+  timers=[];
   const {data,error}=await sb.rpc('is_panel_admin');
   if(error||!data){toast('У этого аккаунта нет доступа к панели',false);await sb.auth.signOut();showLogin();return}
   $('#login').classList.add('hidden');$('#app').classList.remove('hidden');
@@ -687,7 +891,7 @@ async function loadStatus(){
   <div class="card"><h3>Работает</h3><div class="big">${up}</div></div>
   <div class="card"><h3>Серверы</h3><div class="big">${S.guilds.length}</div><div class="sub">${S.guilds.map(g=>esc(g.name)+' — '+g.members+' чел.').join('<br>')}</div></div>
   <div class="card"><h3>Войс</h3><div class="big">${v.in_channel?'🎧 '+esc(v.channel_name):'⚠️ не в канале'}</div>
-   <div class="sub">${v.self_mute?'🔇 мут':'🎙️ микрофон вкл'} · ${v.self_deaf?'🔕 звук выкл':'🔊 звук вкл'}${v.current&&!v.in_channel?'<br>сейчас: '+esc(v.current):''}</div></div>
+   <div class="sub">${(v.actual_mute ?? v.self_mute)?'🔇 мут':'🎙️ микрофон вкл'} · ${v.self_deaf?'🔕 звук выкл':'🔊 звук вкл'}${v.current&&!v.in_channel?'<br>сейчас: '+esc(v.current):''}</div></div>
   <div class="card"><h3>Вебхуки логов</h3><div class="sub">${wh}</div></div>`;
   $('#voiceNow').innerHTML=`Сейчас: ${v.in_channel?'🎧 <b>'+esc(v.channel_name)+'</b>':'⚠️ не в канале'} · ID ${esc(v.channel_id)}`;
 }
@@ -803,5 +1007,6 @@ async function pollConsole(){try{
   const {data:{session}}=await sb.auth.getSession();
   if(session)await afterLogin();else showLogin();
 })();
-</script><script src="studio.js"></script>
+</script><script src="studio.js?v=3.0"></script>
+<script src="astra-v3.js?v=3.0"></script>
 </body></html>
