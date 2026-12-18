@@ -1,6 +1,6 @@
 <!doctype html>
 <html lang="ru"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>ASTRA — Панель управления</title>
+<title>ASTRA V4 — Soundwave</title>
 <style>
 /* ============ тема ============ */
 :root{
@@ -251,8 +251,9 @@ hr{border:none;border-top:1px solid var(--border);margin:20px 0}
 @media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
 </style>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-<script src="config.js"></script><link rel="stylesheet" href="studio.css?v=3.0">
-<link rel="stylesheet" href="astra-v3.css?v=3.0">
+<script src="config.js"></script><link rel="stylesheet" href="studio.css?v=4.0">
+<link rel="stylesheet" href="astra-v3.css?v=4.0">
+<link rel="stylesheet" href="astra-v4.css?v=4.0">
 </head><body>
 <div class="bg-fx" aria-hidden="true"><span></span><span></span><span></span></div>
 <div id="login" class="hidden"><div class="v3-brand">ASTRA / CONTROL</div><h1>Панель управления</h1><p class="sub">Войдите в административную панель сервера</p>
@@ -294,6 +295,10 @@ hr{border:none;border-top:1px solid var(--border);margin:20px 0}
 
   <button data-tab="mod">
     🛠️ Модерация
+  </button>
+
+  <button data-tab="record">
+    🔴 Запись
   </button>
 
   <button data-tab="music">
@@ -352,6 +357,107 @@ hr{border:none;border-top:1px solid var(--border);margin:20px 0}
 <section class="tab" id="tab-console"><div class="card"><h3>Консоль бота</h3>
 <label class="check"><input type="checkbox" id="autoScroll" checked> Автопрокрутка</label><div id="console"></div></div></section>
 
+
+<section class="tab" id="tab-record">
+
+  <div class="v2-title">
+    <div>
+      <small>VOICE / RECORDING</small>
+      <h1>Запись разговоров</h1>
+      <p>Голосовые записи и архив встреч</p>
+    </div>
+    <span>PRIVATE</span>
+  </div>
+
+  <div class="v2-grid">
+
+    <div class="card v4-recorder">
+
+      <div class="v4-rec-icon" id="v4RecIcon">●</div>
+
+      <div class="v4-rec-time" id="v4RecTime">
+        00:00:00
+      </div>
+
+      <div class="v4-badge" id="v4RecState">
+        Ожидание
+      </div>
+
+      <p id="v4RecMessage" class="sub"></p>
+
+      <div id="v4RecChannel" class="sub"></div>
+
+      <hr>
+
+      <label for="v4RecMinutes">
+        Автоматическая остановка
+      </label>
+
+      <select id="v4RecMinutes">
+        <option value="1">1 минута — проверка</option>
+        <option value="5">5 минут</option>
+        <option value="10">10 минут</option>
+        <option value="15" selected>15 минут</option>
+        <option value="30">30 минут</option>
+        <option value="45">45 минут</option>
+        <option value="60">1 час</option>
+      </select>
+
+      <button id="v4RecStart" class="btn red full-v2">
+        ● Начать запись
+      </button>
+
+      <button id="v4RecStop" class="btn gray full-v2">
+        ■ Остановить и сохранить
+      </button>
+
+      <div class="v4-notice">
+        Перед записью бот запросит согласие участников
+        в чате голосового канала. При изменении состава
+        участников запись автоматически остановится.
+      </div>
+
+      <div id="v4RecDiagnostic" class="sub"></div>
+
+    </div>
+
+    <div class="card">
+
+      <h3>Мои записи</h3>
+
+      <p class="sub">
+        Приватное хранилище · M4A
+      </p>
+
+      <button class="btn gray full-v2" id="v4RecRefresh">
+        Обновить архив
+      </button>
+
+      <div id="v4RecList" class="v4-list"></div>
+
+      <div id="v4RecPlayer" class="hidden">
+
+        <hr>
+
+        <h3>Прослушивание</h3>
+
+        <audio id="v4AudioPlayer" controls preload="none">
+        </audio>
+
+        <h3 style="margin-top:24px">
+          Отметки говорящих
+        </h3>
+
+        <div id="v4Timeline" class="v4-timeline"></div>
+
+      </div>
+
+    </div>
+
+  </div>
+
+</section>
+
 <section class="tab" id="tab-music">
 
 <div class="v2-title">
@@ -379,6 +485,7 @@ hr{border:none;border-top:1px solid var(--border);margin:20px 0}
 
   <p class="sub" id="musicChannel">—</p>
 
+  <div id="v4Elapsed"></div>
   <div class="player-buttons">
     <button onclick="musicAction('pause')"
       title="Пауза">⏸</button>
@@ -472,6 +579,7 @@ hr{border:none;border-top:1px solid var(--border);margin:20px 0}
     ▶ Воспроизвести
   </button>
 
+  <button id="v4AddLink" class="btn gray full-v2">＋ Добавить ссылку в очередь</button>
   <div class="v2-divider">ИЛИ</div>
 
   <label class="drop-v2" id="musicDrop">
@@ -497,10 +605,92 @@ hr{border:none;border-top:1px solid var(--border);margin:20px 0}
     ☁ Загрузить и воспроизвести
   </button>
 
+  <button id="v4AddFile" class="btn gray full-v2">＋ Загрузить файл в очередь</button>
   <p class="sub" id="uploadMessage"></p>
 
 </div>
 </div>
+
+<div class="v4-music-grid">
+
+  <div class="card">
+
+    <div class="v4-section-head">
+      <div>
+        <small>LIVE / RADIO</small>
+        <h2>Интернет-радио</h2>
+      </div>
+      <span class="v4-badge">ЭФИР</span>
+    </div>
+
+    <p class="sub">
+      Выберите станцию для воспроизведения в Discord
+    </p>
+
+    <div class="v4-stations" id="v4Stations"></div>
+
+  </div>
+
+  <div class="card">
+
+    <div class="v4-section-head">
+      <div>
+        <small>PLAYBACK / QUEUE</small>
+        <h2>Очередь</h2>
+      </div>
+      <span class="v4-badge" id="v4QueueCount">0 / 30</span>
+    </div>
+
+    <div class="v4-actions">
+
+      <button class="btn gray" data-v4-action="skip">
+        ⏭ Пропустить
+      </button>
+
+      <button class="btn gray" data-v4-action="shuffle">
+        ⇄ Перемешать
+      </button>
+
+      <button class="btn gray" data-v4-action="repeat"
+        id="v4Repeat">
+        ↻ Повтор
+      </button>
+
+      <button class="btn gray" data-v4-action="clear">
+        Очистить
+      </button>
+
+    </div>
+
+    <div class="v4-list" id="v4Queue"></div>
+
+    <hr>
+
+    <h3>Таймер выключения</h3>
+
+    <select id="v4Sleep">
+
+      <option value="0">Отключён</option>
+      <option value="5">Через 5 минут</option>
+      <option value="15">Через 15 минут</option>
+      <option value="30">Через 30 минут</option>
+      <option value="60">Через 1 час</option>
+      <option value="120">Через 2 часа</option>
+
+    </select>
+
+    <button class="btn gray full-v2" id="v4SleepApply">
+      Применить таймер
+    </button>
+
+    <p class="sub" id="v4SleepState"></p>
+
+    <div id="v4LastError" class="v2-error hidden"></div>
+
+  </div>
+
+</div>
+
 </section>
 
 
@@ -786,6 +976,10 @@ hr{border:none;border-top:1px solid var(--border);margin:20px 0}
 
     </div>
 
+    <label class="check" id="v4VoiceFilter">
+      <input type="checkbox" id="v4ShowVoice">
+      Показывать изменения микрофона и наушников
+    </label>
     <div id="eventInfo" class="sub"></div>
 
   </div>
@@ -1007,6 +1201,7 @@ async function pollConsole(){try{
   const {data:{session}}=await sb.auth.getSession();
   if(session)await afterLogin();else showLogin();
 })();
-</script><script src="studio.js?v=3.0"></script>
-<script src="astra-v3.js?v=3.0"></script>
+</script><script src="studio.js?v=4.0"></script>
+<script src="astra-v3.js?v=4.0"></script>
+<script src="astra-v4.js?v=4.0"></script>
 </body></html>

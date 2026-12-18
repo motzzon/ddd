@@ -183,7 +183,7 @@
 
         const version = document.createElement('span');
 
-        version.textContent = 'ASTRA V3';
+        version.textContent = 'ASTRA V4';
 
         title.append(left, version);
 
@@ -246,6 +246,120 @@
             new Date(row.created_at).toLocaleString('ru-RU'),
             row.body
         ].join('\n');
+    }
+
+
+    function readableEvent(row) {
+
+        let text=String(row.body||"");
+
+        const members=new Map(
+            (typeof G !== "undefined" && G?.members || [])
+            .map(member=>[
+                String(member.id),
+                member.display||member.name
+            ])
+        );
+
+        const channels=new Map(
+            [
+                ...(typeof G !== "undefined" && G?.text || []),
+                ...(typeof G !== "undefined" && G?.voice || [])
+            ].map(channel=>[
+                String(channel.id),
+                channel.name
+            ])
+        );
+
+        text=text.replace(
+            /<@!?(\d+)>\s*\*\*([^*\n]+)\*\*\s*\(`\d+`\)/g,
+            (_,id,name)=>members.get(id)||name
+        );
+
+        text=text.replace(
+            /<#(\d+)>\s*\*\*#?([^*\n]+)\*\*\s*\(`\d+`\)/g,
+            (_,id,name)=>"«"+(channels.get(id)||name)+"»"
+        );
+
+        text=text.replace(
+            /<@&(\d+)>\s*\*\*([^*\n]+)\*\*/g,
+            (_,id,name)=>name
+        );
+
+        text=text.replace(
+            /<@!?(\d+)>/g,
+            (_,id)=>members.get(id)||"Участник"
+        );
+
+        text=text.replace(
+            /<#(\d+)>/g,
+            (_,id)=>"«"+(channels.get(id)||"Канал")+"»"
+        );
+
+        text=text.replace(
+            /<@&(\d+)>/g,
+            "Роль"
+        );
+
+        text=text
+            .replace(/\*\*/g,"")
+            .replace(/\(`\d{15,22}`\)/g,"")
+            .replace(/\s+\(\d{15,22}\)/g,"")
+            .replace(/^Сервер:.*$/gm,"")
+            .replace(/^Ссылка:\s*\[перейти\]\([^\n]*\)$/gm,"")
+            .replace(/^Вложения:\s*—\s*$/gm,"")
+            .replace(/^Автор:\s*/gm,"")
+            .replace(/^Пользователь:\s*/gm,"")
+            .replace(/\n{3,}/g,"\n\n")
+            .trim();
+
+        if(
+            row.category==="voice_join_leave"
+        ){
+            text=text.split("\n")[0];
+        }
+
+        if(
+            row.category==="voice_moves"
+            &&text.includes("Был:")
+            &&text.includes("Стал:")
+        ){
+
+            const lines=text.split("\n");
+
+            const who=lines[0].replace(
+                /\s*перекинут:\s*$/i,""
+            );
+
+            const before=lines.find(
+                line=>line.startsWith("Был:")
+            );
+
+            const after=lines.find(
+                line=>line.startsWith("Стал:")
+            );
+
+            if(before&&after){
+
+                const rest=lines.filter(line=>
+                    line.startsWith("Кто:")
+                    ||line.startsWith("Причина:")
+                ).filter(line=>
+                    !line.includes("не определён")
+                    &&!line.endsWith("—")
+                );
+
+                text=[
+                    who,
+                    before.slice(4).trim()
+                    +" → "+
+                    after.slice(5).trim(),
+                    ...rest
+                ].join("\n");
+            }
+        }
+
+        return text;
     }
 
     function renderEvents() {
@@ -346,19 +460,14 @@
 
             preview.className = 'v3-event-preview';
 
-            preview.textContent = String(
-                row.body || ''
-            )
-                .replace(/\n/g, ' · ')
-                .replace(/\*\*/g, '')
-                .slice(0, 220);
+            preview.textContent = readableEvent(row).slice(0, 240);
 
             summary.append(top, bottom, preview);
 
             const body = document.createElement('pre');
 
             body.className = 'v3-event-body';
-            body.textContent = row.body;
+            body.textContent = readableEvent(row);
 
             const copy = document.createElement('button');
 
@@ -385,7 +494,21 @@
                 }
             });
 
-            details.append(summary, body, copy);
+            const technical = document.createElement("details");
+
+            technical.className = "v4-technical";
+
+            const technicalTitle = document.createElement("summary");
+
+            technicalTitle.textContent = "Технические данные";
+
+            const raw = document.createElement("pre");
+
+            raw.textContent = row.body;
+
+            technical.append(technicalTitle, raw);
+
+            details.append(summary, body, technical, copy);
 
             fragment.appendChild(details);
         }
@@ -403,6 +526,16 @@
     }
 
     function applyFilters(query) {
+
+        if (!el("v4ShowVoice").checked) {
+
+            query = query.not(
+                "title",
+                "ilike",
+                "%Голосовое состояние%"
+            );
+
+        }
 
         const search = el('eventSearch').value.trim();
 
@@ -627,6 +760,14 @@
         }
     }
 
+    el("v4ShowVoice").addEventListener(
+        "change",
+        () => {
+            clearEvents();
+            loadEvents();
+        }
+    );
+
     el('eventRefresh').onclick = () => {
         loadEvents();
     };
@@ -636,6 +777,7 @@
     };
 
     el('eventReset').onclick = () => {
+        el("v4ShowVoice").checked = false;
 
         for (const id of [
             'eventSearch',

@@ -342,7 +342,7 @@ function checkPlayer(){
   }
 }
 
-async function playLink(){
+async function playLink(enqueue=false){
   await run(async()=>{
     checkPlayer();
 
@@ -368,24 +368,30 @@ async function playLink(){
       throw new Error('Поддерживаются YouTube и SoundCloud');
     }
 
-    const button=$('#musicLinkButton');
+    const button=enqueue
+      ?$('#v4AddLink')
+      :$('#musicLinkButton');
 
     button.disabled=true;
     button.textContent='Загрузка…';
 
     try{
       const r=await cmd('studio_play',{
-        guild_id:gid,url
+        guild_id:gid,url,enqueue:Boolean(enqueue)
       });
 
       toast(r.message);
 
-      $('#musicStatus').textContent='ЗАГРУЗКА';
+      if(!enqueue){
+        $('#musicStatus').textContent='ЗАГРУЗКА';
+      }
 
       setTimeout(pollStatus,1500);
     }finally{
       button.disabled=false;
-      button.textContent='▶ Воспроизвести';
+      button.textContent=enqueue
+        ?'＋ Добавить ссылку в очередь'
+        :'▶ Воспроизвести';
     }
   });
 }
@@ -472,7 +478,7 @@ dropZone.ondrop=e=>{
   selectAudio(e.dataTransfer.files[0]);
 };
 
-async function playFile(){
+async function playFile(enqueue=false){
   await run(async()=>{
     checkPlayer();
 
@@ -494,7 +500,9 @@ async function playFile(){
     const path=
       data.user.id+'/'+crypto.randomUUID()+'.'+ext;
 
-    const button=$('#musicUploadButton');
+    const button=enqueue
+      ?$('#v4AddFile')
+      :$('#musicUploadButton');
 
     button.disabled=true;
     button.textContent='Загрузка…';
@@ -520,6 +528,7 @@ async function playFile(){
 
       const r=await cmd('studio_play',{
         guild_id:server,
+        enqueue:Boolean(enqueue),
         path,
         name:file.name.slice(0,200)
       });
@@ -544,7 +553,9 @@ async function playFile(){
 
     }finally{
       button.disabled=false;
-      button.textContent='☁ Загрузить и воспроизвести';
+      button.textContent=enqueue
+        ?'＋ Загрузить файл в очередь'
+        :'☁ Загрузить и воспроизвести';
     }
   });
 }
