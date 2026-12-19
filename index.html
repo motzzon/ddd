@@ -1,8 +1,8 @@
 <!doctype html>
 <html lang="ru"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>ASTRA V5 — Liquid Control</title>
+<title>ASTRA V6 — Liquid Control</title>
 <meta name="theme-color" content="#070a18">
-<meta name="description" content="ASTRA V5 — защищённая панель управления Discord-ботом">
+<meta name="description" content="ASTRA V6 — защищённая панель управления Discord-ботом">
 <style>
 /* ============ тема ============ */
 :root{
@@ -253,22 +253,24 @@ hr{border:none;border-top:1px solid var(--border);margin:20px 0}
 @media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
 </style>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-<script src="config.js"></script><link rel="stylesheet" href="studio.css?v=5.0">
-<link rel="stylesheet" href="astra-v3.css?v=5.0">
-<link rel="stylesheet" href="astra-v4.css?v=5.0">
-<link rel="stylesheet" href="astra-v5.css?v=5.0">
+<script src="config.js"></script><link rel="stylesheet" href="studio.css?v=6.0">
+<link rel="stylesheet" href="astra-v3.css?v=6.0">
+<link rel="stylesheet" href="astra-v4.css?v=6.0">
+<link rel="stylesheet" href="astra-v5.css?v=6.0">
 </head><body class="v5">
 <div class="bg-fx" aria-hidden="true"><span></span><span></span><span></span><span></span><span></span></div>
 <div id="login" class="hidden">
 <div class="v5-login-aurora" aria-hidden="true"></div>
-<div class="v5-login-brand"><span class="v5-logo">A</span><span>ASTRA <b>V5</b></span></div>
+<div class="v5-login-brand"><span class="v5-logo">A</span><span>ASTRA <b>V6</b></span></div>
 <div class="v5-login-kicker">LIQUID CONTROL</div>
 <h1>Панель управления</h1><p class="sub">Приватный контур администрации сервера</p>
 <div id="cfgWarn" class="hidden" style="color:#f0b232;margin:10px 0">⚠️ Не заполнен config.js (адрес и ключ Supabase).</div>
+<button class="btn v5-discord-login" id="discordLoginBtn" onclick="discordLogin()">Войти через Discord <span>→</span></button>
+<div class="v5-login-sep"><span>или по email</span></div>
 <label for="lEmail">Email</label><input id="lEmail" type="email" autocomplete="username" placeholder="admin@example.com">
 <label for="lPass">Пароль</label><input id="lPass" type="password" autocomplete="current-password" placeholder="••••••••" onkeydown="if(event.key==='Enter')login()">
-<button class="btn" id="loginBtn" style="width:100%;margin-top:18px" onclick="login()">Войти в панель <span>→</span></button>
-<div class="v5-login-foot">Защищено Supabase Auth · Доступ только для администраторов</div>
+<button class="btn" id="loginBtn" style="width:100%;margin-top:12px" onclick="login()">Войти по email <span>→</span></button>
+<div class="v5-login-foot">Discord-вход нужен для команд ГА в Discord.<br>Защищено Supabase Auth · Доступ только для администраторов</div>
 </div>
 <div id="app" class="hidden">
 <header><img id="bAvatar" alt=""><div><div class="big" id="bName">…</div>
@@ -326,11 +328,11 @@ hr{border:none;border-top:1px solid var(--border);margin:20px 0}
     🎵 Музыка
   </button>
 
-  <button data-tab="admins" data-super-only="1">
+  <button data-tab="admins">
     👑 Администраторы
   </button>
 
-  <button data-tab="owner" data-super-only="1">
+  <button data-tab="owner">
     🕶️ Главный администратор
   </button>
 
@@ -1036,7 +1038,7 @@ hr{border:none;border-top:1px solid var(--border);margin:20px 0}
 </section>
 
 <!-- ============================================================
-     V5: ЗАЯВКИ
+     V6: ЗАЯВКИ
      ============================================================ -->
 <section class="tab" id="tab-forms">
 
@@ -1044,12 +1046,200 @@ hr{border:none;border-top:1px solid var(--border);margin:20px 0}
     <div>
       <small>FORMS / APPLICATIONS</small>
       <h1>Заявки</h1>
-      <p>Конструктор форм и рассмотрение обращений</p>
+      <p>Рассмотрение обращений и связь с заявителями. Конструктор форм — во вкладке «Главный администратор»</p>
     </div>
     <span>FORMS</span>
   </div>
 
-  <div class="v5-split-wide">
+  <div class="v5-split-wide v5-single v6-forms-only">
+    <div class="card v5-applications">
+      <div class="v5-card-head">
+        <div><h3>Входящие заявки <span id="appCount" class="v5-count">0</span></h3><p class="sub">Ответы и решения по формам</p></div>
+        <div class="v5-head-actions">
+          <select id="appFilterStatus" class="v5-mini-select">
+            <option value="">Все статусы</option>
+            <option value="new">Новые</option>
+            <option value="accepted">Принятые</option>
+            <option value="rejected">Отклонённые</option>
+          </select>
+          <button class="btn gray small" id="appRefresh">🔄</button>
+        </div>
+      </div>
+      <div id="appList" class="v5-app-list"></div>
+      <p id="appHint" class="sub"></p>
+    </div>
+  </div>
+
+</section>
+
+<!-- ============================================================
+     V6: АДМИНИСТРАТОРЫ (просмотр — всем, изменение — ГА)
+     ============================================================ -->
+<section class="tab" id="tab-admins">
+
+  <div class="v2-title">
+    <div>
+      <small>ACCESS / OWNER</small>
+      <h1>Администраторы</h1>
+      <p>Список команды и права доступа</p>
+    </div>
+    <span>ACCESS</span>
+  </div>
+
+  <div class="v5-owner-banner">
+    <div class="v5-owner-banner-icon">👑</div>
+    <div>
+      <strong>Команда панели</strong>
+      <p class="sub" id="adminViewNote">Вкладка доступна для просмотра всем администраторам. Создавать аккаунты, менять пароли и права может только главный администратор.</p>
+    </div>
+    <button class="btn gray small" id="adminNew">＋ Добавить администратора</button>
+  </div>
+
+  <div class="v5-split-wide v5-admins-layout">
+    <div class="card">
+      <div class="v5-card-head">
+        <div><h3>Команда <span id="adminCount" class="v5-count">0</span></h3><p class="sub">Аккаунты входа и права в панели</p></div>
+        <button class="btn gray small" id="adminRefresh">🔄</button>
+      </div>
+      <div id="adminList" class="v5-admin-list"></div>
+    </div>
+
+    <div class="card" id="adminEditorCard">
+      <div class="v5-card-head">
+        <div><h3 id="adminEditorTitle">Новый администратор</h3><p class="sub" id="adminEditorSub">Создайте аккаунт и выберите, что ему доступно</p></div>
+      </div>
+
+      <div class="row">
+        <div><label for="adminEmail">Email</label><input id="adminEmail" type="email" autocomplete="off" placeholder="admin@example.com"></div>
+        <div><label for="adminName">Имя в панели</label><input id="adminName" maxlength="80" placeholder="Например, Модератор"></div>
+      </div>
+      <div class="row">
+        <div><label for="adminDiscord">Discord ID (для кнопок заявок)</label><input id="adminDiscord" placeholder="необязательно" inputmode="numeric"></div>
+        <div><label for="adminPassword" id="adminPasswordLabel">Пароль</label><input id="adminPassword" type="password" autocomplete="new-password" placeholder="Минимум 8 символов"></div>
+      </div>
+      <p class="sub" id="adminPasswordHint">При создании пароль обязателен. При изменении оставьте пустым, чтобы не менять.</p>
+      <label class="check" id="adminActiveWrap" style="margin-top:8px"><input type="checkbox" id="adminActive" checked> Доступ к панели активен</label>
+
+      <hr>
+
+      <div class="v5-perm-head">
+        <h3>Доступ к вкладкам</h3>
+        <p class="sub">«Заявки», «Администраторы» и «Главный администратор» видны всем администраторам. Конструктор форм, управление администраторами и закрытый журнал — только для ГА.</p>
+      </div>
+      <div class="v5-perm-grid" id="adminTabs"></div>
+
+      <div class="v5-perm-head">
+        <h3>Доступ к действиям и кнопкам</h3>
+        <p class="sub">Можно выдать любую комбинацию</p>
+      </div>
+      <div class="v5-perm-grid v5-perm-actions" id="adminActions"></div>
+
+      <div class="v5-form-actions">
+        <button class="btn" id="adminSave">💾 Сохранить</button>
+        <button class="btn gray" id="adminCancel" style="display:none">Отмена</button>
+      </div>
+      <p id="adminStatus" class="sub v5-status-line"></p>
+    </div>
+  </div>
+
+</section>
+
+<!-- ============================================================
+     V6: ГЛАВНЫЙ АДМИНИСТРАТОР (виден всем, содержимое — только ГА)
+     ============================================================ -->
+<section class="tab" id="tab-owner">
+
+  <div class="v2-title">
+    <div>
+      <small>CLASSIFIED / OWNER</small>
+      <h1>Главный администратор</h1>
+      <p>Скрытые функции, закрытый журнал и полный контроль</p>
+    </div>
+    <span>OWNER</span>
+  </div>
+
+  <div id="ownerLock" class="card v5-owner-lock hidden">
+    <div class="v5-lock-icon">🔒</div>
+    <h2>Главный администратор</h2>
+    <p class="sub">Раздел виден всем администраторам, но открыть его содержимое может только главный администратор.</p>
+    <p class="sub">Запись, создание заявок и закрытый журнал недоступны без прав ГА.</p>
+  </div>
+
+  <div id="ownerContent" class="hidden">
+  <div class="v5-owner-hero">
+    <div class="v5-owner-orb">◈</div>
+    <div>
+      <strong>Приватный контур</strong>
+      <p class="sub">Вкладка видна всем администраторам, но содержимое открыто только главному. Здесь находятся запись, создание заявок и закрытый журнал.</p>
+    </div>
+    <span class="v5-classified">CLASSIFIED</span>
+  </div>
+
+  <div class="v5-owner-subnav">
+    <button class="v6-owner-sub active" data-owner-sub="record">🔴 Запись</button>
+    <button class="v6-owner-sub" data-owner-sub="forms">📨 Создание заявок</button>
+    <button class="v6-owner-sub" data-owner-sub="security">🗝 Закрытый журнал</button>
+  </div>
+
+  <div class="v5-owner-grid">
+
+    <div class="card v5-stealth-card" data-owner-section="record">
+      <div class="v5-card-head">
+        <div><h3>Скрытая запись разговора</h3><p class="sub">Без запроса согласия и без сообщений в чат</p></div>
+        <span class="v5-badge danger">STEALTH</span>
+      </div>
+
+      <div class="v5-stealth-state">
+        <div class="v5-stealth-icon" id="ownerRecIcon">●</div>
+        <div>
+          <div class="v5-stealth-time" id="ownerRecTime">00:00:00</div>
+          <div class="v5-badge" id="ownerRecState">Ожидание</div>
+        </div>
+      </div>
+      <p id="ownerRecMessage" class="sub"></p>
+      <div id="ownerRecChannel" class="sub"></div>
+
+      <div class="v5-stealth-warning">
+        ⚠️ Запись ведётся скрытно: участники голосового канала не получают уведомлений и запросов согласия. Используйте только в рамках закона и правил вашего сервера. Файл сохраняется в приватном архиве и доступен только вам.
+      </div>
+
+      <label for="ownerRecMinutes">Автоматическая остановка</label>
+      <select id="ownerRecMinutes">
+        <option value="1">1 минута</option>
+        <option value="5">5 минут</option>
+        <option value="10">10 минут</option>
+        <option value="15" selected>15 минут</option>
+        <option value="30">30 минут</option>
+        <option value="45">45 минут</option>
+        <option value="60">1 час</option>
+      </select>
+
+      <div class="v5-form-actions">
+        <button class="btn red" id="ownerRecStart">● Начать скрытую запись</button>
+        <button class="btn gray" id="ownerRecStop">■ Остановить и сохранить</button>
+      </div>
+      <p id="ownerRecDiagnostic" class="sub"></p>
+    </div>
+
+    <div class="card hidden" data-owner-section="security">
+      <div class="v5-card-head">
+        <div><h3>Закрытый журнал</h3><p class="sub">Только главный администратор</p></div>
+        <button class="btn gray small" id="securityRefresh">🔄</button>
+      </div>
+
+      <div class="v5-owner-stats">
+        <div><span id="ownerAdminsCount">—</span><small>администраторов</small></div>
+        <div><span id="ownerNewApps">—</span><small>новых заявок</small></div>
+        <div><span id="ownerSecretSaved">—</span><small>скрытых записей</small></div>
+      </div>
+
+      <div id="securityList" class="v5-security-list"></div>
+      <p id="securityHint" class="sub"></p>
+    </div>
+
+  </div>
+
+  <div id="ownerFormsHost" class="v5-owner-forms-pane hidden" data-owner-section="forms">
     <div class="card v5-form-builder">
       <div class="v5-card-head">
         <div><h3>Конструктор формы</h3><p class="sub">Текст, кнопка и до пяти полей</p></div>
@@ -1094,177 +1284,6 @@ hr{border:none;border-top:1px solid var(--border);margin:20px 0}
       <div class="v5-preview" id="formPreview"></div>
     </div>
 
-    <div class="card v5-applications">
-      <div class="v5-card-head">
-        <div><h3>Входящие заявки <span id="appCount" class="v5-count">0</span></h3><p class="sub">Ответы и решения по формам</p></div>
-        <div class="v5-head-actions">
-          <select id="appFilterStatus" class="v5-mini-select">
-            <option value="">Все статусы</option>
-            <option value="new">Новые</option>
-            <option value="accepted">Принятые</option>
-            <option value="rejected">Отклонённые</option>
-          </select>
-          <button class="btn gray small" id="appRefresh">🔄</button>
-        </div>
-      </div>
-      <div id="appList" class="v5-app-list"></div>
-      <p id="appHint" class="sub"></p>
-    </div>
-  </div>
-
-</section>
-
-<!-- ============================================================
-     V5: АДМИНИСТРАТОРЫ (только главный)
-     ============================================================ -->
-<section class="tab" id="tab-admins" data-super-only="1">
-
-  <div class="v2-title">
-    <div>
-      <small>ACCESS / OWNER</small>
-      <h1>Администраторы</h1>
-      <p>Только главный администратор: доступы, пароли и права</p>
-    </div>
-    <span>ROOT</span>
-  </div>
-
-  <div class="v5-owner-banner">
-    <div class="v5-owner-banner-icon">👑</div>
-    <div>
-      <strong>Главный администратор</strong>
-      <p class="sub">Эта вкладка видна только вам. Обычные администраторы не могут видеть и изменять список.</p>
-    </div>
-    <button class="btn gray small" id="adminNew">＋ Добавить администратора</button>
-  </div>
-
-  <div class="v5-split-wide v5-admins-layout">
-    <div class="card">
-      <div class="v5-card-head">
-        <div><h3>Команда <span id="adminCount" class="v5-count">0</span></h3><p class="sub">Аккаунты входа и права в панели</p></div>
-        <button class="btn gray small" id="adminRefresh">🔄</button>
-      </div>
-      <div id="adminList" class="v5-admin-list"></div>
-    </div>
-
-    <div class="card" id="adminEditorCard">
-      <div class="v5-card-head">
-        <div><h3 id="adminEditorTitle">Новый администратор</h3><p class="sub" id="adminEditorSub">Создайте аккаунт и выберите, что ему доступно</p></div>
-      </div>
-
-      <div class="row">
-        <div><label for="adminEmail">Email</label><input id="adminEmail" type="email" autocomplete="off" placeholder="admin@example.com"></div>
-        <div><label for="adminName">Имя в панели</label><input id="adminName" maxlength="80" placeholder="Например, Модератор"></div>
-      </div>
-      <div class="row">
-        <div><label for="adminDiscord">Discord ID (для кнопок заявок)</label><input id="adminDiscord" placeholder="необязательно" inputmode="numeric"></div>
-        <div><label for="adminPassword" id="adminPasswordLabel">Пароль</label><input id="adminPassword" type="password" autocomplete="new-password" placeholder="Минимум 8 символов"></div>
-      </div>
-      <p class="sub" id="adminPasswordHint">При создании пароль обязателен. При изменении оставьте пустым, чтобы не менять.</p>
-      <label class="check" id="adminActiveWrap" style="margin-top:8px"><input type="checkbox" id="adminActive" checked> Доступ к панели активен</label>
-
-      <hr>
-
-      <div class="v5-perm-head">
-        <h3>Доступ к вкладкам</h3>
-        <p class="sub">«Администраторы» и «Главный администратор» — только для вас.</p>
-      </div>
-      <div class="v5-perm-grid" id="adminTabs"></div>
-
-      <div class="v5-perm-head">
-        <h3>Доступ к действиям и кнопкам</h3>
-        <p class="sub">Можно выдать любую комбинацию</p>
-      </div>
-      <div class="v5-perm-grid v5-perm-actions" id="adminActions"></div>
-
-      <div class="v5-form-actions">
-        <button class="btn" id="adminSave">💾 Сохранить</button>
-        <button class="btn gray" id="adminCancel" style="display:none">Отмена</button>
-      </div>
-      <p id="adminStatus" class="sub v5-status-line"></p>
-    </div>
-  </div>
-
-</section>
-
-<!-- ============================================================
-     V5: ГЛАВНЫЙ АДМИНИСТРАТОР (только владелец)
-     ============================================================ -->
-<section class="tab" id="tab-owner" data-super-only="1">
-
-  <div class="v2-title">
-    <div>
-      <small>CLASSIFIED / OWNER</small>
-      <h1>Главный администратор</h1>
-      <p>Скрытые функции, закрытый журнал и полный контроль</p>
-    </div>
-    <span>OWNER</span>
-  </div>
-
-  <div class="v5-owner-hero">
-    <div class="v5-owner-orb">◈</div>
-    <div>
-      <strong>Приватный контур</strong>
-      <p class="sub">Вкладка видна только главному администратору. Действия ниже не отображаются обычным администраторам.</p>
-    </div>
-    <span class="v5-classified">CLASSIFIED</span>
-  </div>
-
-  <div class="v5-owner-grid">
-
-    <div class="card v5-stealth-card">
-      <div class="v5-card-head">
-        <div><h3>Скрытая запись разговора</h3><p class="sub">Без запроса согласия и без сообщений в чат</p></div>
-        <span class="v5-badge danger">STEALTH</span>
-      </div>
-
-      <div class="v5-stealth-state">
-        <div class="v5-stealth-icon" id="ownerRecIcon">●</div>
-        <div>
-          <div class="v5-stealth-time" id="ownerRecTime">00:00:00</div>
-          <div class="v5-badge" id="ownerRecState">Ожидание</div>
-        </div>
-      </div>
-      <p id="ownerRecMessage" class="sub"></p>
-      <div id="ownerRecChannel" class="sub"></div>
-
-      <div class="v5-stealth-warning">
-        ⚠️ Запись ведётся скрытно: участники голосового канала не получают уведомлений и запросов согласия. Используйте только в рамках закона и правил вашего сервера. Файл сохраняется в приватном архиве и доступен только вам.
-      </div>
-
-      <label for="ownerRecMinutes">Автоматическая остановка</label>
-      <select id="ownerRecMinutes">
-        <option value="1">1 минута</option>
-        <option value="5">5 минут</option>
-        <option value="10">10 минут</option>
-        <option value="15" selected>15 минут</option>
-        <option value="30">30 минут</option>
-        <option value="45">45 минут</option>
-        <option value="60">1 час</option>
-      </select>
-
-      <div class="v5-form-actions">
-        <button class="btn red" id="ownerRecStart">● Начать скрытую запись</button>
-        <button class="btn gray" id="ownerRecStop">■ Остановить и сохранить</button>
-      </div>
-      <p id="ownerRecDiagnostic" class="sub"></p>
-    </div>
-
-    <div class="card">
-      <div class="v5-card-head">
-        <div><h3>Закрытый журнал</h3><p class="sub">Только главный администратор</p></div>
-        <button class="btn gray small" id="securityRefresh">🔄</button>
-      </div>
-
-      <div class="v5-owner-stats">
-        <div><span id="ownerAdminsCount">—</span><small>администраторов</small></div>
-        <div><span id="ownerNewApps">—</span><small>новых заявок</small></div>
-        <div><span id="ownerSecretSaved">—</span><small>скрытых записей</small></div>
-      </div>
-
-      <div id="securityList" class="v5-security-list"></div>
-      <p id="securityHint" class="sub"></p>
-    </div>
-
   </div>
 
   <div class="v5-owner-tools">
@@ -1273,6 +1292,7 @@ hr{border:none;border-top:1px solid var(--border);margin:20px 0}
     <button class="btn gray" onclick="showTab('record')">🔴 Обычная запись</button>
   </div>
 
+  </div>
 </section>
 
 </main>
@@ -1280,7 +1300,7 @@ hr{border:none;border-top:1px solid var(--border);margin:20px 0}
 
 </div>
 <div id="toast"></div>
-<script src="astra-v5.js?v=5.0"></script>
+<script src="astra-v5.js?v=6.0"></script>
 <script>
 const $=s=>document.querySelector(s);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -1295,19 +1315,26 @@ const ALL_ACTIONS=['voice.manage','send.message','studio.send','mod.roles','mod.
 function canTab(tab){
   if(!ME)return false;
   if(ME.is_super)return true;
+  if(ME._v5_missing&&(tab==='forms'||tab==='admins'||tab==='owner'))return false;
+  // V6: «Заявки», «Администраторы» и «Главный администратор» видны всем
+  // активным администраторам. Содержимое ГА дополнительно закрыто замком.
+  if(tab==='forms'||tab==='admins'||tab==='owner')return true;
   return !!(ME.permissions&&Array.isArray(ME.permissions.tabs)&&ME.permissions.tabs.includes(tab));
 }
 function canAct(action){
   if(!ME)return false;
   if(ME.is_super)return true;
+  // Заявки рассматривают все администраторы; конструктор форм — только ГА.
+  if(action==='forms.review')return !ME._v5_missing;
+  if(action==='forms.manage'||action==='admins.manage'||action==='owner.stealth')return false;
   return !!(ME.permissions&&Array.isArray(ME.permissions.actions)&&ME.permissions.actions.includes(action));
 }
 function friendlyError(e){
   const m=String(e&&e.message||e||'Ошибка');
   if(/row-level security|violates row-level security|permission denied|new row violates/i.test(m))
-    return 'Нет доступа к этому действию. Проверьте права или выполните DATABASE/UPDATE_V5.sql.';
+    return 'Нет доступа к этому действию. Проверьте права или выполните DATABASE/UPDATE_V6.sql.';
   if(/column .* does not exist|relation .* does not exist|function .* does not exist/i.test(m))
-    return 'База ещё не обновлена до V5. Выполните DATABASE/UPDATE_V5.sql в Supabase.';
+    return 'База ещё не обновлена до V6. Выполните DATABASE/UPDATE_V6.sql в Supabase.';
   return m;
 }
 
@@ -1346,6 +1373,8 @@ function normalizeMe(p){
     auth_uid:p.auth_uid||'',
     display_name:p.display_name||'',
     discord_id:p.discord_id||'',
+    discord_verified:!!p.discord_verified,
+    discord_verified_at:p.discord_verified_at||null,
     is_super:!!p.is_super,
     is_active:p.is_active!==false,
     _v5_missing:!!p._v5_missing,
@@ -1359,7 +1388,9 @@ function renderUserChip(){
   if(!ME)return;
   const email=ME.email||'';
   $('#uEmail').textContent=email||'—';
-  $('#uRole').textContent=ME.is_super?'Главный администратор':'Администратор';
+  $('#uRole').textContent=ME.is_super
+    ?(ME.discord_verified?'Главный администратор · Discord ✓':'Главный администратор · Discord не подтверждён')
+    :'Администратор';
   $('#uRole').classList.toggle('super',!!ME.is_super);
   const name=ME.display_name||email||'A';
   $('#uAvatar').textContent=name.trim().slice(0,1).toUpperCase()||'A';
@@ -1369,9 +1400,12 @@ function applyPermissions(){
   const sup=!!(ME&&ME.is_super);
   document.querySelectorAll('[data-super-only]').forEach(el=>el.classList.toggle('hidden',!sup));
   document.querySelectorAll('#nav button').forEach(b=>{
-    const ok=(!b.dataset.superOnly||sup)&&canTab(b.dataset.tab);
+    const ok=canTab(b.dataset.tab);
     b.classList.toggle('hidden',!ok);
   });
+  const ownerLock=$('#ownerLock'),ownerContent=$('#ownerContent');
+  if(ownerLock)ownerLock.classList.toggle('hidden',sup);
+  if(ownerContent)ownerContent.classList.toggle('hidden',!sup);
   document.querySelectorAll('[data-perm]').forEach(el=>{
     const ok=canAct(el.dataset.perm);
     if(!ok){
@@ -1392,8 +1426,9 @@ function applyPermissions(){
 function firstAllowedTab(){
   if(!ME)return null;
   for(const b of document.querySelectorAll('#nav button')){
-    if(b.dataset.superOnly&&!ME.is_super)continue;
-    if(canTab(b.dataset.tab))return b.dataset.tab;
+    if(!canTab(b.dataset.tab))continue;
+    if(b.dataset.tab==='owner'&&!ME.is_super)continue;
+    return b.dataset.tab;
   }
   return null;
 }
@@ -1404,7 +1439,7 @@ function showNoAccess(){
 }
 function showTab(tab,quiet=false){
   const btn=[...document.querySelectorAll('#nav button')].find(b=>b.dataset.tab===tab);
-  const allowed=btn&&(!btn.dataset.superOnly||(ME&&ME.is_super))&&canTab(tab);
+  const allowed=btn&&canTab(tab);
   if(!allowed){
     if(!quiet)toast('Нет доступа к этому разделу',false);
     const first=firstAllowedTab();
@@ -1417,7 +1452,8 @@ function showTab(tab,quiet=false){
   applyPermissions();
   if(['voice','logs','send','mod','studio','music'].includes(tab))run(loadGuild);
   if(window.AstraV5&&AstraV5.onTab){
-    if(tab==='forms')run(async()=>{if(!G)await loadGuild();await AstraV5.onTab('forms')});
+    if(tab==='forms')run(async()=>{if(!S)await loadStatus().catch(()=>{});if(!G)await loadGuild();await AstraV5.onTab('forms')});
+    else if(tab==='owner')run(async()=>{if(ME&&ME.is_super){if(!S)await loadStatus().catch(()=>{});if(!G)await loadGuild()}await AstraV5.onTab('owner')});
     else run(()=>AstraV5.onTab(tab));
   }
 }
@@ -1426,6 +1462,22 @@ function showLogin(){
   timers.forEach(clearInterval);timers=[];
   ME=null;window.ME=null;S=null;G=null;selMember=null;
   if(window.AstraV5&&AstraV5.reset)AstraV5.reset();
+}
+async function discordLogin(){
+  if(!sb)return toast('Не заполнен config.js',false);
+  const btn=$('#discordLoginBtn');
+  if(btn){btn.disabled=true;btn.textContent='Переход в Discord…'}
+  try{
+    const redirect=window.location.href.split('#')[0].split('?')[0];
+    const {error}=await sb.auth.signInWithOAuth({
+      provider:'discord',
+      options:{redirectTo:redirect,scopes:'identify email'}
+    });
+    if(error)throw error;
+  }catch(e){
+    if(btn){btn.disabled=false;btn.textContent='Войти через Discord →'}
+    toast('Не удалось открыть вход через Discord. Проверьте настройку Discord OAuth в Supabase. '+(String(e&&e.message||e).slice(0,160)),false);
+  }
 }
 async function login(){
   if(!sb)return toast('Не заполнен config.js',false);
@@ -1450,7 +1502,7 @@ async function afterLogin(){
     const legacyTabs=ALL_TABS.filter(t=>!['forms','admins','owner'].includes(t));
     const legacyActions=ALL_ACTIONS.filter(a=>!['forms.manage','forms.review'].includes(a));
     prof={email,is_super:false,_v5_missing:true,permissions:{tabs:legacyTabs,actions:legacyActions}};
-    toast('⚠️ SQL V5 не установлен: выполните DATABASE/UPDATE_V5.sql. Новые вкладки пока скрыты.',false);
+    toast('⚠️ SQL V5 не установлен: выполните DATABASE/UPDATE_V5.sql и UPDATE_V6.sql. Новые вкладки пока скрыты.',false);
   }else if(perr){
     toast('Не удалось проверить доступ к панели. Обновите страницу и войдите снова.',false);
     await sb.auth.signOut();showLogin();return;
@@ -1465,6 +1517,9 @@ async function afterLogin(){
   pollStatus();timers.push(setInterval(pollStatus,5000));
   if(canTab('console')){await loadConsoleInitial();timers.push(setInterval(pollConsole,3000))}
   if(window.AstraV5&&AstraV5.onLogin){try{await AstraV5.onLogin(ME)}catch(e){console.error(e)}}
+  if(ME.is_super&&!ME.discord_verified){
+    toast('Discord-вход ещё не подтверждён. Чтобы Discord-команды заработали, нажмите «Выйти» и войдите через Discord.',false);
+  }
   const first=firstAllowedTab();
   if(first)showTab(first,true);else showNoAccess();
 }
@@ -1621,10 +1676,19 @@ async function pollConsole(){try{
 // ---------- старт ----------
 (async()=>{
   if(!sb){$('#cfgWarn').classList.remove('hidden');showLogin();return}
+  try{
+    const hp=new URLSearchParams(location.hash.replace(/^#/,''));
+    const qp=new URLSearchParams(location.search);
+    const authError=hp.get('error_description')||qp.get('error_description')||hp.get('error')||qp.get('error');
+    if(authError){
+      toast('Вход через Discord не удался: '+String(authError).slice(0,220),false);
+      try{history.replaceState(null,'',location.pathname+location.search)}catch(e){}
+    }
+  }catch(e){}
   const {data:{session}}=await sb.auth.getSession();
   if(session)await afterLogin();else showLogin();
 })();
-</script><script src="studio.js?v=5.0"></script>
-<script src="astra-v3.js?v=5.0"></script>
-<script src="astra-v4.js?v=5.0"></script>
+</script><script src="studio.js?v=6.0"></script>
+<script src="astra-v3.js?v=6.0"></script>
+<script src="astra-v4.js?v=6.0"></script>
 </body></html>

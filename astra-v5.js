@@ -1,7 +1,7 @@
 "use strict";
 
 /* ============================================================
-   ASTRA PANEL V5 / LIQUID CONTROL
+   ASTRA PANEL V6 / LIQUID CONTROL
    Заявки · Администраторы · Скрытая запись · Закрытый журнал
    ============================================================ */
 
@@ -53,8 +53,8 @@
     "owner.stealth": "Скрытая запись (только главный)"
   };
 
-  const GRANTABLE_TABS = Object.keys(TAB_LABELS).filter(t => t !== "admins" && t !== "owner");
-  const GRANTABLE_ACTIONS = Object.keys(ACTION_LABELS).filter(a => a !== "admins.manage" && a !== "owner.stealth");
+  const GRANTABLE_TABS = Object.keys(TAB_LABELS).filter(t => !["admins", "owner", "forms"].includes(t));
+  const GRANTABLE_ACTIONS = Object.keys(ACTION_LABELS).filter(a => !["admins.manage", "owner.stealth", "forms.manage", "forms.review"].includes(a));
 
   const LOG_LABELS = {
     admin_create: "Создан администратор",
@@ -67,6 +67,7 @@
     form_publish: "Форма опубликована",
     form_delete: "Форма удалена",
     application_review: "Решение по заявке",
+    application_dm: "Сообщение заявителю в ЛС",
     stealth_record_start: "Начата скрытая запись",
     stealth_record_saved: "Скрытая запись сохранена",
     stealth_record_cancelled: "Скрытая запись отменена",
@@ -89,6 +90,7 @@
   let ownerPollError = false;
   let ownerSecretCount = null;
   let lastGuildId = null;
+  let ownerSub = "record";
 
   const RECORD_ACTIVE = ["starting", "consent", "recording", "saving"];
   const RECORD_MINUTES = [1, 5, 10, 15, 30, 45, 60];
@@ -433,7 +435,7 @@
       return;
     }
     if (window.ME && window.ME._v5_missing) {
-      throw err("База не обновлена до V5. Выполните DATABASE/UPDATE_V5.sql.");
+      throw err("База не обновлена до V6. Выполните DATABASE/UPDATE_V6.sql.");
     }
     const { data, error } = await sb
       .from("panel_forms")
@@ -550,7 +552,7 @@
   async function loadApplications() {
     if (!gid) return;
     if (window.ME && window.ME._v5_missing) {
-      throw err("База не обновлена до V5. Выполните DATABASE/UPDATE_V5.sql.");
+      throw err("База не обновлена до V6. Выполните DATABASE/UPDATE_V6.sql.");
     }
     const { data, error } = await sb
       .from("panel_applications")
@@ -607,7 +609,7 @@
     const canManage = can("forms.manage");
     if (!canReview && !canManage) {
       if (count) count.textContent = "0";
-      list.innerHTML = '<div class="v5-empty">Нет доступа к заявкам. Главный администратор может выдать право «Заявки — рассмотрение и решения».</div>';
+      list.innerHTML = '<div class="v5-empty">Нет доступа к заявкам.</div>';
       if (hint) hint.textContent = "";
       return;
     }
@@ -636,13 +638,17 @@
              ${note ? "<br>Комментарий: " + esc(note) : ""}
            </div>`
         : "";
-      const actions = status === "new" && canReview
+      const canReviewThis = canReview || canManage;
+      const actions = (status === "new" && canReview
         ? `<div class="v5-app-note"><textarea id="appNote-${esc(id)}" maxlength="1000" placeholder="Комментарий к решению (необязательно)"></textarea></div>
            <div class="v5-app-actions">
              <button type="button" class="btn green small" data-app-action="accepted" data-app-id="${esc(id)}">✅ Принять</button>
              <button type="button" class="btn red small" data-app-action="rejected" data-app-id="${esc(id)}">❌ Отклонить</button>
+             ${canReviewThis ? `<button type="button" class="btn gray small" data-app-dm="${esc(id)}">✉️ Написать в ЛС</button>` : ""}
            </div>`
-        : "";
+        : (canReviewThis
+          ? `<div class="v5-app-actions"><button type="button" class="btn gray small" data-app-dm="${esc(id)}">✉️ Написать в ЛС</button></div>`
+          : ""));
       return `
         <article class="v5-app">
           <div class="v5-app-head">
@@ -674,6 +680,46 @@
         if (status === "rejected" && !confirm("Отклонить заявку?")) return;
         if (window.run) {
           window.run(() => reviewApplication(id, status, note));
+        }
+      };
+    });
+
+    qsa("[data-app-dm]", list).forEach(button => {
+      button.onclick = () => {
+        const id = button.dataset.appDm;
+        const app = applications.find(a => String(a.id) === String(id)) || {};
+        const who = app.username || "заявителю";
+        const form = app.form_title ? " по заявке «" + app.form_title + "»" : "";
+        const text = window.prompt(
+          "Сообщение для " + who + form + " (отправляется от имени бота):",
+          "Здравствуйте! Это администрация сервера. "
+        );
+        if (text === null) return;
+        const message = String(text || "").trim();
+        if (!message) {
+          say("Введите текст сообщения", false);
+          return;
+        }
+        if (message.length > 1900) {
+          say("Сообщение должно быть не длиннее 1900 символов", false);
+          return;
+        }
+        button.disabled = true;
+        const oldText = button.textContent;
+        button.textContent = "Отправка…";
+        if (window.run) {
+          window.run(async () => {
+            try {
+              const result = await window.cmd("application_dm", {
+                application_id: String(id),
+                message
+              }, 60000);
+              say("✅ " + (result && result.message || "Сообщение отправлено в ЛС"));
+            } finally {
+              button.disabled = false;
+              button.textContent = oldText;
+            }
+          });
         }
       };
     });
@@ -831,14 +877,15 @@
   function adminTabsSummary(admin) {
     if (admin.is_super) return "Полный доступ ко всем вкладкам и действиям";
     const p = adminPerms(admin);
-    const tabsText = p.tabs.length ? p.tabs.map(t => TAB_LABELS[t] || t).join(", ") : "нет вкладок";
-    return "Вкладки: " + tabsText + " · Действия: " + p.actions.length;
+    const tabsText = p.tabs.length ? p.tabs.map(t => TAB_LABELS[t] || t).join(", ") : "только общие разделы";
+    return "Вкладки: " + tabsText + " · Действия: " + p.actions.length + " · Заявки, Администраторы и ГА доступны всем";
   }
 
   function renderAdminList() {
     const list = byId("adminList");
     const count = byId("adminCount");
     if (!list) return;
+    const canManage = isSuper();
 
     const sorted = admins.slice().sort((a, b) => {
       const as = a.is_super ? 0 : 1;
@@ -852,7 +899,8 @@
 
     if (count) count.textContent = String(sorted.length);
     if (!sorted.length) {
-      list.innerHTML = '<div class="v5-empty">Администраторов пока нет. Нажмите «Добавить администратора».</div>';
+      list.innerHTML = '<div class="v5-empty">Администраторов пока нет.' +
+        (canManage ? " Нажмите «Добавить администратора»." : "") + "</div>";
       return;
     }
 
@@ -868,15 +916,17 @@
             <div class="v5-admin-name">
               ${esc(name)}
               ${admin.is_super ? '<span class="v5-badge gold">Главный</span>' : ""}
+              ${admin.is_super && admin.discord_verified ? '<span class="v5-badge">Discord ✓</span>' : ""}
               ${admin.is_active === false ? '<span class="v5-badge danger">Отключён</span>' : ""}
             </div>
             <div class="sub">${esc(email)}</div>
             <div class="v5-admin-perms" title="${esc(adminTabsSummary(admin))}">${esc(adminTabsSummary(admin))}</div>
           </div>
           <div class="v5-admin-actions">
-            <button type="button" class="btn gray small" data-admin-edit="${esc(email)}">Изменить</button>
-            ${admin.is_super ? "" : `<button type="button" class="btn ${admin.is_active === false ? "green" : "gray"} small" data-admin-toggle="${esc(email)}" data-admin-active="${admin.is_active === false ? "1" : "0"}">${admin.is_active === false ? "Включить" : "Отключить"}</button>`}
-            ${admin.is_super ? "" : `<button type="button" class="btn red small" data-admin-delete="${esc(email)}">Удалить</button>`}
+            ${canManage ? `<button type="button" class="btn gray small" data-admin-edit="${esc(email)}">Изменить</button>` : ""}
+            ${canManage && !admin.is_super ? `<button type="button" class="btn ${admin.is_active === false ? "green" : "gray"} small" data-admin-toggle="${esc(email)}" data-admin-active="${admin.is_active === false ? "1" : "0"}">${admin.is_active === false ? "Включить" : "Отключить"}</button>` : ""}
+            ${canManage && !admin.is_super ? `<button type="button" class="btn red small" data-admin-delete="${esc(email)}">Удалить</button>` : ""}
+            ${!canManage ? '<span class="v5-badge">Только просмотр</span>' : ""}
           </div>
         </div>
       `;
@@ -902,29 +952,46 @@
     });
   }
 
+  function prepareAdminUI() {
+    const sup = isSuper();
+    const newBtn = byId("adminNew");
+    const editor = byId("adminEditorCard");
+    const note = byId("adminViewNote");
+    if (newBtn) newBtn.classList.toggle("hidden", !sup);
+    if (editor) editor.classList.toggle("hidden", !sup);
+    if (editor && editor.parentElement) editor.parentElement.classList.toggle("v5-single", !sup);
+    if (note) {
+      note.textContent = sup
+        ? "Вкладка доступна для просмотра всем администраторам. Вы можете создавать аккаунты, менять пароли и права."
+        : "Вкладка доступна для просмотра всем администраторам. Создавать аккаунты, менять пароли и права может только главный администратор.";
+    }
+  }
+
   async function loadAdmins() {
-    if (!isSuper()) return;
+    if (!window.ME) return;
+    prepareAdminUI();
     if (window.ME && window.ME._v5_missing) {
       const list = byId("adminList");
-      if (list) list.innerHTML = '<div class="v5-empty">База не обновлена до V5. Выполните DATABASE/UPDATE_V5.sql.</div>';
-      throw err("База не обновлена до V5. Выполните DATABASE/UPDATE_V5.sql.");
+      if (list) list.innerHTML = '<div class="v5-empty">База не обновлена до V6. Выполните DATABASE/UPDATE_V6.sql.</div>';
+      throw err("База не обновлена до V6. Выполните DATABASE/UPDATE_V6.sql.");
     }
-    const { data, error } = await sb
-      .from("panel_admins")
-      .select("*")
-      .order("created_at", { ascending: true });
+    const { data, error } = await sb.rpc("astra_panel_admins");
     if (error) throw err(error.message);
-    admins = data || [];
+    admins = Array.isArray(data) ? data : [];
+    if (admins.length === 1 && admins[0] && admins[0].items && Array.isArray(admins[0].items)) {
+      admins = admins[0].items;
+    }
 
     if (selectedAdminEmail && !admins.some(a => String(a.email || "").toLowerCase() === String(selectedAdminEmail).toLowerCase())) {
-      resetAdminEditor();
+      if (isSuper()) resetAdminEditor();
+      selectedAdminEmail = null;
     }
     renderAdminList();
 
     const count = byId("ownerAdminsCount");
     if (count) count.textContent = String(admins.length);
 
-    if (selectedAdminEmail) {
+    if (isSuper() && selectedAdminEmail) {
       const current = admins.find(a => String(a.email || "").toLowerCase() === String(selectedAdminEmail).toLowerCase());
       if (current) {
         selectedAdminIsSuper = !!current.is_super;
@@ -961,7 +1028,7 @@
     if (adminMode === "new" && password.length < 8) throw err("Пароль должен быть не короче 8 символов");
     if (adminMode === "edit" && password && password.length < 8) throw err("Новый пароль должен быть не короче 8 символов");
 
-    if (window.ME && window.ME._v5_missing) throw err("База не обновлена до V5. Выполните DATABASE/UPDATE_V5.sql.");
+    if (window.ME && window.ME._v5_missing) throw err("База не обновлена до V6. Выполните DATABASE/UPDATE_V6.sql.");
 
     const button = byId("adminSave");
     const oldText = button ? button.textContent : "";
@@ -1059,6 +1126,8 @@
     if (details.form_title) parts.push("форма: «" + details.form_title + "»");
     if (details.title) parts.push("«" + details.title + "»");
     if (details.application_id) parts.push("заявка #" + details.application_id);
+    if (details.user_id) parts.push("Discord ID заявителя: " + details.user_id);
+    if (details.length) parts.push("символов в ЛС: " + details.length);
     if (details.status) parts.push(details.status === "accepted" ? "принята" : details.status === "rejected" ? "отклонена" : details.status);
     if (details.channel) parts.push("канал: " + details.channel);
     if (details.duration) parts.push("длительность: " + durationLabel(details.duration));
@@ -1134,8 +1203,8 @@
     if (!isSuper()) return;
     if (window.ME && window.ME._v5_missing) {
       const list = byId("securityList");
-      if (list) list.innerHTML = '<div class="v5-empty">База не обновлена до V5. Выполните DATABASE/UPDATE_V5.sql.</div>';
-      throw err("База не обновлена до V5. Выполните DATABASE/UPDATE_V5.sql.");
+      if (list) list.innerHTML = '<div class="v5-empty">База не обновлена до V6. Выполните DATABASE/UPDATE_V6.sql.</div>';
+      throw err("База не обновлена до V6. Выполните DATABASE/UPDATE_V6.sql.");
     }
     const { data, error } = await sb
       .from("panel_security_log")
@@ -1145,6 +1214,35 @@
     if (error) throw err(error.message);
     security = data || [];
     renderSecurity();
+  }
+
+  function setOwnerSub(name, opts = {}) {
+    if (!["record", "forms", "security"].includes(name)) name = "record";
+    ownerSub = name;
+    qsa(".v6-owner-sub").forEach(button => {
+      button.classList.toggle("active", button.dataset.ownerSub === name);
+    });
+    qsa("[data-owner-section]").forEach(el => {
+      el.classList.toggle("hidden", el.dataset.ownerSection !== name);
+    });
+    if (!isSuper() || opts.load === false) return;
+
+    if (name === "security") {
+      if (window.run) window.run(async () => {
+        await loadSecurity();
+        await loadOwnerCounts();
+      });
+    } else if (name === "forms") {
+      if (window.run) window.run(async () => {
+        if (typeof G === "undefined" || !G) {
+          if (window.loadGuild) await window.loadGuild();
+        }
+        await loadForms();
+        prepareFormsVisibility();
+      });
+    } else {
+      renderOwnerRecording();
+    }
   }
 
   async function loadOwnerCounts() {
@@ -1221,11 +1319,11 @@
     } else if (ownerPollError) {
       label = "Нет данных";
       msg = "Не удалось получить служебное состояние записи.";
-      diag = "Проверьте, что бот V5 запущен, а SQL V5 выполнен.";
+      diag = "Проверьте, что бот V6 запущен, а SQL V6 выполнен.";
     } else if (!ownerState) {
       label = "Нет данных";
       msg = "Бот ещё не передал служебное состояние записи.";
-      diag = "Дождитесь подключения бота V5 или обновите через несколько секунд.";
+      diag = "Дождитесь подключения бота V6 или обновите через несколько секунд.";
     } else if (state === "error") {
       label = "Ошибка";
       badgeClass = "danger";
@@ -1330,7 +1428,7 @@
       say("Только главный администратор", false);
       return;
     }
-    if (window.ME && window.ME._v5_missing) throw err("База не обновлена до V5. Выполните DATABASE/UPDATE_V5.sql.");
+    if (window.ME && window.ME._v5_missing) throw err("База не обновлена до V6. Выполните DATABASE/UPDATE_V6.sql.");
     if (!gid) throw err("Выберите сервер");
     if (ownerState && RECORD_ACTIVE.includes(ownerState.state)) throw err("Запись уже идёт");
     if (ownerState && ownerState.available === false) throw err("Модуль записи не установлен");
@@ -1470,6 +1568,10 @@
     resetAdminEditor();
   });
 
+  qsa(".v6-owner-sub").forEach(button => {
+    button.onclick = () => setOwnerSub(button.dataset.ownerSub);
+  });
+
   bind("ownerRecStart", "click", () => {
     if (window.run) window.run(startSecretRecording);
   });
@@ -1517,6 +1619,8 @@
     ownerPollError = false;
     ownerSecretCount = null;
     lastGuildId = null;
+    ownerSub = "record";
+    setOwnerSub("record", { load: false });
 
     const formSelect = byId("formSelect");
     if (formSelect) formSelect.innerHTML = '<option value="">— Новая форма —</option>';
@@ -1564,7 +1668,9 @@
 
     onLogin(profile) {
       resetState();
+      prepareAdminUI();
       prepareFormsVisibility();
+      setOwnerSub("record", { load: false });
       renderOwnerRecording();
     },
 
@@ -1572,7 +1678,7 @@
       fillChannelSelects();
       if (guild && guild.id != null) {
         const id = String(guild.id);
-        if (lastGuildId && lastGuildId !== id) {
+        if (lastGuildId !== id) {
           currentFormId = null;
           forms = [];
           applications = [];
@@ -1584,8 +1690,12 @@
               await loadApplications();
             });
           }
-          if (byId("tab-owner") && byId("tab-owner").classList.contains("active")) {
-            if (window.run) window.run(loadOwnerCounts);
+          if (byId("tab-owner") && byId("tab-owner").classList.contains("active") && isSuper()) {
+            if (window.run) window.run(async () => {
+              if (ownerSub === "forms") await loadForms();
+              if (ownerSub === "security") await loadSecurity();
+              await loadOwnerCounts();
+            });
           }
         }
         lastGuildId = id;
@@ -1593,6 +1703,7 @@
     },
 
     onStatus(status) {
+      if (!isSuper()) return;
       const ownerTab = byId("tab-owner");
       if (ownerTab && ownerTab.classList.contains("active")) {
         renderOwnerRecording();
@@ -1612,7 +1723,7 @@
       }
 
       if (tab === "admins") {
-        if (!isSuper()) return;
+        prepareAdminUI();
         return (async () => {
           await loadAdmins();
           if (window.applyPermissions) window.applyPermissions();
@@ -1620,11 +1731,21 @@
       }
 
       if (tab === "owner") {
-        if (!isSuper()) return;
+        if (!isSuper()) {
+          // Раздел виден всем, но содержимое и данные — только для ГА.
+          if (window.applyPermissions) window.applyPermissions();
+          return;
+        }
+        if (window.applyPermissions) window.applyPermissions();
         startOwnerPolling();
         return (async () => {
+          setOwnerSub(ownerSub, { load: false });
           await loadAdmins();
           await loadSecurity();
+          if (ownerSub === "forms") {
+            await loadForms();
+            prepareFormsVisibility();
+          }
           await loadOwnerCounts();
           await pollOwnerState();
           if (window.applyPermissions) window.applyPermissions();
