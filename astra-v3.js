@@ -183,7 +183,7 @@
 
         const version = document.createElement('span');
 
-        version.textContent = 'ASTRA V4';
+        version.textContent = 'ASTRA V5';
 
         title.append(left, version);
 
@@ -819,6 +819,13 @@
 
     el('eventExport').onclick = () => {
 
+        if (window.canAct && !canAct('events.export')) {
+
+            toast('Нет доступа к экспорту', false);
+
+            return;
+        }
+
         if (!events.length) {
 
             toast(
@@ -933,6 +940,13 @@
     // =======================================================
 
     el('v3SoundTest').onclick = async () => {
+
+        if (window.canAct && !canAct('music.play')) {
+
+            toast('Нет доступа к проверке звука', false);
+
+            return;
+        }
 
         await run(async () => {
 

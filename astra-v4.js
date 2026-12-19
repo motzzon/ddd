@@ -19,15 +19,22 @@
         return element;
     }
 
-    function button(text, action, cls="btn gray"){
+    function button(text, action, cls="btn gray", perm=null){
 
         const element = node("button",text,cls);
 
         element.type="button";
 
+        if(perm)element.dataset.perm=perm;
+
         element.addEventListener("click",async()=>{
 
             if(element.disabled)return;
+
+            if(perm && window.canAct && !canAct(perm)){
+                if(window.toast)toast("Нет доступа к этому действию",false);
+                return;
+            }
 
             element.disabled=true;
 
@@ -73,6 +80,11 @@
 
         const station=button("",async()=>{
 
+            if(window.canAct && !canAct("music.play")){
+                toast("Нет доступа к воспроизведению",false);
+                return;
+            }
+
             checkPlayer();
 
             const result=await cmd(
@@ -88,7 +100,7 @@
 
             setTimeout(pollStatus,1000);
 
-        },"v4-station");
+        },"v4-station","music.play");
 
         station.style.setProperty("--radio-color",color);
 
@@ -109,6 +121,11 @@
     }
 
     async function queueAction(action,extra={}){
+
+        if(window.canAct && !canAct("music.queue")){
+            toast("Нет доступа к очереди",false);
+            return;
+        }
 
         checkPlayer();
 
@@ -222,7 +239,9 @@
                         "✕",
                         ()=>queueAction("remove",{
                             qid:item.id
-                        })
+                        }),
+                        "btn gray",
+                        "music.queue"
                     )
                 );
 
@@ -231,6 +250,8 @@
 
             el("v4QueueCount").textContent=
                 queue.length+" / 30";
+
+            if(window.applyPermissions)applyPermissions();
         }
 
         el("v4Repeat").classList.toggle(
@@ -532,6 +553,11 @@
 
     async function recordCommand(start){
 
+        if(window.canAct && !canAct(start?"record.start":"record.stop")){
+            toast("Нет доступа к записи",false);
+            return;
+        }
+
         checkPlayer();
 
         const result=await cmd(
@@ -566,7 +592,7 @@
         if(!recording){
 
             el("v4RecState").textContent=
-                "Требуется бот V4";
+                "Требуется бот V5";
 
             el("v4RecStart").disabled=true;
             el("v4RecStop").disabled=true;
@@ -576,6 +602,7 @@
 
         const states={
             idle:"Ожидание",
+            starting:"Запуск…",
             consent:"Ожидание согласия",
             recording:"● ИДЁТ ЗАПИСЬ",
             saving:"Сохранение",
@@ -583,7 +610,7 @@
         };
 
         const active=[
-            "consent","recording","saving"
+            "starting","consent","recording","saving"
         ].includes(recording.state);
 
         el("v4RecState").textContent=
@@ -596,13 +623,16 @@
             "Канал: "+
             (S.voice?.current||"Не подключён");
 
+        const canStart=!window.canAct||canAct("record.start");
+        const canStop=!window.canAct||canAct("record.stop");
+
         el("v4RecStart").disabled=
-            active||!recording.available;
+            active||!recording.available||!canStart;
 
         el("v4RecStop").disabled=
-            !["consent","recording"].includes(
+            !["starting","consent","recording"].includes(
                 recording.state
-            );
+            )||!canStop;
 
         el("v4RecIcon").classList.toggle(
             "active",

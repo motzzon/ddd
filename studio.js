@@ -212,6 +212,10 @@ function studioTemplate(i){
 }
 
 async function studioSend(){
+  if(window.canAct && !canAct('studio.send')){
+    toast('Нет доступа к отправке вебхуков',false);
+    return;
+  }
   await run(async()=>{
     const button=$('#studioSendButton');
 
@@ -343,6 +347,10 @@ function checkPlayer(){
 }
 
 async function playLink(enqueue=false){
+  if(window.canAct && !canAct(enqueue?'music.queue':'music.play')){
+    toast('Нет доступа к этому действию',false);
+    return;
+  }
   await run(async()=>{
     checkPlayer();
 
@@ -397,6 +405,10 @@ async function playLink(enqueue=false){
 }
 
 async function musicAction(action,extra={}){
+  if(window.canAct && !canAct('music.control')){
+    toast('Нет доступа к управлению музыкой',false);
+    return;
+  }
   await run(async()=>{
     const r=await cmd('studio_control',{
       action,...extra
@@ -479,6 +491,10 @@ dropZone.ondrop=e=>{
 };
 
 async function playFile(enqueue=false){
+  if(window.canAct && !canAct(enqueue?'music.queue':'music.play')){
+    toast('Нет доступа к этому действию',false);
+    return;
+  }
   await run(async()=>{
     checkPlayer();
 

@@ -1,6 +1,8 @@
 <!doctype html>
 <html lang="ru"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>ASTRA V4 — Soundwave</title>
+<title>ASTRA V5 — Liquid Control</title>
+<meta name="theme-color" content="#070a18">
+<meta name="description" content="ASTRA V5 — защищённая панель управления Discord-ботом">
 <style>
 /* ============ тема ============ */
 :root{
@@ -251,20 +253,35 @@ hr{border:none;border-top:1px solid var(--border);margin:20px 0}
 @media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
 </style>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-<script src="config.js"></script><link rel="stylesheet" href="studio.css?v=4.0">
-<link rel="stylesheet" href="astra-v3.css?v=4.0">
-<link rel="stylesheet" href="astra-v4.css?v=4.0">
-</head><body>
-<div class="bg-fx" aria-hidden="true"><span></span><span></span><span></span></div>
-<div id="login" class="hidden"><div class="v3-brand">ASTRA / CONTROL</div><h1>Панель управления</h1><p class="sub">Войдите в административную панель сервера</p>
+<script src="config.js"></script><link rel="stylesheet" href="studio.css?v=5.0">
+<link rel="stylesheet" href="astra-v3.css?v=5.0">
+<link rel="stylesheet" href="astra-v4.css?v=5.0">
+<link rel="stylesheet" href="astra-v5.css?v=5.0">
+</head><body class="v5">
+<div class="bg-fx" aria-hidden="true"><span></span><span></span><span></span><span></span><span></span></div>
+<div id="login" class="hidden">
+<div class="v5-login-aurora" aria-hidden="true"></div>
+<div class="v5-login-brand"><span class="v5-logo">A</span><span>ASTRA <b>V5</b></span></div>
+<div class="v5-login-kicker">LIQUID CONTROL</div>
+<h1>Панель управления</h1><p class="sub">Приватный контур администрации сервера</p>
 <div id="cfgWarn" class="hidden" style="color:#f0b232;margin:10px 0">⚠️ Не заполнен config.js (адрес и ключ Supabase).</div>
-<label>Email</label><input id="lEmail" type="email" autocomplete="username">
-<label>Пароль</label><input id="lPass" type="password" autocomplete="current-password" onkeydown="if(event.key==='Enter')login()">
-<button class="btn" style="width:100%;margin-top:18px" onclick="login()">Войти</button></div>
+<label for="lEmail">Email</label><input id="lEmail" type="email" autocomplete="username" placeholder="admin@example.com">
+<label for="lPass">Пароль</label><input id="lPass" type="password" autocomplete="current-password" placeholder="••••••••" onkeydown="if(event.key==='Enter')login()">
+<button class="btn" id="loginBtn" style="width:100%;margin-top:18px" onclick="login()">Войти в панель <span>→</span></button>
+<div class="v5-login-foot">Защищено Supabase Auth · Доступ только для администраторов</div>
+</div>
 <div id="app" class="hidden">
 <header><img id="bAvatar" alt=""><div><div class="big" id="bName">…</div>
 <div class="sub"><span class="dot" id="bDot"></span> <span id="bState">подключение…</span> · пинг <span id="bPing">—</span></div></div>
-<div style="margin-left:auto;display:flex;align-items:center"><select id="guildSel" title="Сервер" style="min-width:220px"></select><button class="hbtn" onclick="refreshGuild()" title="Обновить данные сервера">🔄</button><button class="hbtn" onclick="logout()">Выйти</button></div></header>
+<div class="v5-head-right">
+  <div class="v5-user" id="userChip">
+    <div class="v5-user-avatar" id="uAvatar">A</div>
+    <div class="v5-user-meta"><strong id="uEmail">—</strong><span class="v5-role" id="uRole">—</span></div>
+  </div>
+  <select id="guildSel" title="Сервер"></select>
+  <button class="hbtn" onclick="refreshGuild()" title="Обновить данные сервера">🔄</button>
+  <button class="hbtn" onclick="logout()">Выйти</button>
+</div></header>
 
 
 <nav id="nav">
@@ -301,8 +318,20 @@ hr{border:none;border-top:1px solid var(--border);margin:20px 0}
     🔴 Запись
   </button>
 
+  <button data-tab="forms">
+    📨 Заявки
+  </button>
+
   <button data-tab="music">
     🎵 Музыка
+  </button>
+
+  <button data-tab="admins" data-super-only="1">
+    👑 Администраторы
+  </button>
+
+  <button data-tab="owner" data-super-only="1">
+    🕶️ Главный администратор
   </button>
 
   <button data-tab="console">
@@ -313,6 +342,11 @@ hr{border:none;border-top:1px solid var(--border);margin:20px 0}
 
 
 <main>
+<div id="noAccess" class="card hidden" style="max-width:560px;margin:40px auto;text-align:center;padding:34px">
+  <div style="font-size:48px;line-height:1">🔒</div>
+  <h2 style="margin:12px 0 6px">Нет доступных разделов</h2>
+  <p class="sub">Главный администратор пока не выдал вам доступ ни к одной вкладке. Обратитесь к нему.</p>
+</div>
 <section class="tab active" id="tab-status"><div class="grid" id="statusGrid"></div></section>
 
 <section class="tab" id="tab-voice"><div class="card" style="max-width:580px"><h3>Голосовой канал бота</h3>
@@ -320,11 +354,11 @@ hr{border:none;border-top:1px solid var(--border);margin:20px 0}
 <label>Канал (на выбранном сервере)</label><select id="voiceSel"></select>
 <label class="check"><input type="checkbox" id="vMute"> 🔇 Микрофон выключен (мут)</label>
 <label class="check"><input type="checkbox" id="vDeaf"> 🔕 Звук выключен (наушники)</label>
-<button class="btn" onclick="saveVoice()">💾 Сохранить и применить</button><button class="btn gray" onclick="reconnectVoice()">🔄 Переподключить</button>
+<button class="btn" data-perm="voice.manage" onclick="saveVoice()">💾 Сохранить и применить</button><button class="btn gray" data-perm="voice.manage" onclick="reconnectVoice()">🔄 Переподключить</button>
 </div></section>
 
 <section class="tab" id="tab-logs"><div class="card" style="max-width:660px"><h3>Куда бот пишет логи</h3>
-<div id="logFields"></div><button class="btn" onclick="saveLogs()">💾 Сохранить</button>
+<div id="logFields"></div><button class="btn" data-perm="logchannels.manage" onclick="saveLogs()">💾 Сохранить</button>
 <p class="sub">✅ — вебхук в канале работает, ❌ — канал не найден или нет прав «Управлять вебхуками».</p></div></section>
 
 <section class="tab" id="tab-send"><div class="card" style="max-width:740px"><h3>Отправить сообщение</h3>
@@ -341,7 +375,7 @@ hr{border:none;border-top:1px solid var(--border);margin:20px 0}
 <div id="modeBot"><label>Ответить на сообщение — ID (необязательно)</label><input id="sendReply"></div>
 <label>Текст</label><textarea id="sendText" maxlength="2000" placeholder="Можно Markdown Discord, упоминания вида &lt;@ID&gt;"></textarea>
 <label class="check"><input type="checkbox" id="sendEveryone"> Разрешить пинг @everyone / @here</label>
-<button class="btn" onclick="sendMsg()">📨 Отправить</button> <span id="sendResult" class="sub"></span>
+<button class="btn" data-perm="send.message" onclick="sendMsg()">📨 Отправить</button> <span id="sendResult" class="sub"></span>
 <p class="sub">Режимы «Как участник» и «Своё имя» отправляют через вебхук — в Discord у сообщения будет метка «APP/БОТ».</p>
 </div></section>
 
@@ -351,7 +385,7 @@ hr{border:none;border-top:1px solid var(--border);margin:20px 0}
 <div><div class="card" id="mPanel"><p class="sub">Выберите участника слева</p></div>
 <div class="card" style="margin-top:16px"><h3>Баны</h3>
 <div class="row"><div><label>Забанить по ID (даже если человека нет на сервере)</label><input id="banId" placeholder="ID пользователя"></div></div>
-<button class="btn red" onclick="banById()">🔨 Забанить по ID</button><button class="btn gray" onclick="loadBans()">📋 Показать баны</button>
+<button class="btn red" data-perm="mod.ban" onclick="banById()">🔨 Забанить по ID</button><button class="btn gray" data-perm="mod.ban" onclick="loadBans()">📋 Показать баны</button>
 <div id="banList"></div></div></div></div></section>
 
 <section class="tab" id="tab-console"><div class="card"><h3>Консоль бота</h3>
@@ -403,11 +437,11 @@ hr{border:none;border-top:1px solid var(--border);margin:20px 0}
         <option value="60">1 час</option>
       </select>
 
-      <button id="v4RecStart" class="btn red full-v2">
+      <button id="v4RecStart" class="btn red full-v2" data-perm="record.start">
         ● Начать запись
       </button>
 
-      <button id="v4RecStop" class="btn gray full-v2">
+      <button id="v4RecStop" class="btn gray full-v2" data-perm="record.stop">
         ■ Остановить и сохранить
       </button>
 
@@ -487,14 +521,14 @@ hr{border:none;border-top:1px solid var(--border);margin:20px 0}
 
   <div id="v4Elapsed"></div>
   <div class="player-buttons">
-    <button onclick="musicAction('pause')"
+    <button data-perm="music.control" onclick="musicAction('pause')"
       title="Пауза">⏸</button>
 
-    <button class="play-main"
+    <button class="play-main" data-perm="music.control"
       onclick="musicAction('resume')"
       title="Продолжить">▶</button>
 
-    <button onclick="musicAction('stop')"
+    <button data-perm="music.control" onclick="musicAction('stop')"
       title="Остановить">⏹</button>
   </div>
 
@@ -504,7 +538,7 @@ hr{border:none;border-top:1px solid var(--border);margin:20px 0}
   </div>
 
   <input id="musicVolume"
-    type="range" min="0" max="100" value="70">
+    type="range" min="0" max="100" value="70" data-perm="music.control">
 
   <div id="musicError" class="v2-error hidden"></div>
 
@@ -534,7 +568,8 @@ hr{border:none;border-top:1px solid var(--border);margin:20px 0}
 
   <button
     id="v3SoundTest"
-    class="btn gray full-v2">
+    class="btn gray full-v2"
+    data-perm="music.play">
 
     🔊 Проверить звук
 
@@ -542,7 +577,8 @@ hr{border:none;border-top:1px solid var(--border);margin:20px 0}
 
   <button
     onclick="reconnectVoice()"
-    class="btn gray full-v2">
+    class="btn gray full-v2"
+    data-perm="voice.manage">
 
     Переподключить голосовой канал
 
@@ -575,11 +611,12 @@ hr{border:none;border-top:1px solid var(--border);margin:20px 0}
 
   <button class="btn full-v2"
     id="musicLinkButton"
+    data-perm="music.play"
     onclick="playLink()">
     ▶ Воспроизвести
   </button>
 
-  <button id="v4AddLink" class="btn gray full-v2">＋ Добавить ссылку в очередь</button>
+  <button id="v4AddLink" class="btn gray full-v2" data-perm="music.queue">＋ Добавить ссылку в очередь</button>
   <div class="v2-divider">ИЛИ</div>
 
   <label class="drop-v2" id="musicDrop">
@@ -601,11 +638,12 @@ hr{border:none;border-top:1px solid var(--border);margin:20px 0}
 
   <button class="btn full-v2"
     id="musicUploadButton"
+    data-perm="music.play"
     onclick="playFile()">
     ☁ Загрузить и воспроизвести
   </button>
 
-  <button id="v4AddFile" class="btn gray full-v2">＋ Загрузить файл в очередь</button>
+  <button id="v4AddFile" class="btn gray full-v2" data-perm="music.queue">＋ Загрузить файл в очередь</button>
   <p class="sub" id="uploadMessage"></p>
 
 </div>
@@ -643,20 +681,20 @@ hr{border:none;border-top:1px solid var(--border);margin:20px 0}
 
     <div class="v4-actions">
 
-      <button class="btn gray" data-v4-action="skip">
+      <button class="btn gray" data-v4-action="skip" data-perm="music.queue">
         ⏭ Пропустить
       </button>
 
-      <button class="btn gray" data-v4-action="shuffle">
+      <button class="btn gray" data-v4-action="shuffle" data-perm="music.queue">
         ⇄ Перемешать
       </button>
 
       <button class="btn gray" data-v4-action="repeat"
-        id="v4Repeat">
+        id="v4Repeat" data-perm="music.queue">
         ↻ Повтор
       </button>
 
-      <button class="btn gray" data-v4-action="clear">
+      <button class="btn gray" data-v4-action="clear" data-perm="music.queue">
         Очистить
       </button>
 
@@ -668,7 +706,7 @@ hr{border:none;border-top:1px solid var(--border);margin:20px 0}
 
     <h3>Таймер выключения</h3>
 
-    <select id="v4Sleep">
+    <select id="v4Sleep" data-perm="music.queue">
 
       <option value="0">Отключён</option>
       <option value="5">Через 5 минут</option>
@@ -679,7 +717,7 @@ hr{border:none;border-top:1px solid var(--border);margin:20px 0}
 
     </select>
 
-    <button class="btn gray full-v2" id="v4SleepApply">
+    <button class="btn gray full-v2" id="v4SleepApply" data-perm="music.queue">
       Применить таймер
     </button>
 
@@ -786,6 +824,7 @@ hr{border:none;border-top:1px solid var(--border);margin:20px 0}
     placeholder="Администрация сервера">
 
   <button class="btn" id="studioSendButton"
+    data-perm="studio.send"
     onclick="studioSend()">
     📨 Отправить
   </button>
@@ -960,7 +999,7 @@ hr{border:none;border-top:1px solid var(--border);margin:20px 0}
         Сбросить фильтры
       </button>
 
-      <button class="btn gray" id="eventExport">
+      <button class="btn gray" id="eventExport" data-perm="events.export">
         Экспорт JSON
       </button>
 
@@ -996,11 +1035,252 @@ hr{border:none;border-top:1px solid var(--border);margin:20px 0}
 
 </section>
 
+<!-- ============================================================
+     V5: ЗАЯВКИ
+     ============================================================ -->
+<section class="tab" id="tab-forms">
+
+  <div class="v2-title">
+    <div>
+      <small>FORMS / APPLICATIONS</small>
+      <h1>Заявки</h1>
+      <p>Конструктор форм и рассмотрение обращений</p>
+    </div>
+    <span>FORMS</span>
+  </div>
+
+  <div class="v5-split-wide">
+    <div class="card v5-form-builder">
+      <div class="v5-card-head">
+        <div><h3>Конструктор формы</h3><p class="sub">Текст, кнопка и до пяти полей</p></div>
+        <div class="v5-head-actions"><button class="btn gray small" id="formNew" data-perm="forms.manage">＋ Новая</button></div>
+      </div>
+
+      <label for="formSelect">Форма</label>
+      <select id="formSelect"></select>
+
+      <div class="row">
+        <div><label for="formTitle">Название формы</label><input id="formTitle" maxlength="100" placeholder="Например, Заявка в семью"></div>
+        <div><label for="formButton">Надпись на кнопке</label><input id="formButton" maxlength="80" placeholder="Заполнить заявку"></div>
+      </div>
+
+      <label for="formDescription">Текст сообщения в Discord</label>
+      <textarea id="formDescription" maxlength="2000" placeholder="Расскажите, зачем нужна форма и что писать..."></textarea>
+
+      <label class="check" style="margin-top:10px"><input type="checkbox" id="formActive" checked> Форма активна — принимать новые заявки</label>
+
+      <div class="row">
+        <div><label for="formAnnounce">Канал публикации</label><select id="formAnnounce"></select></div>
+        <div><label for="formReview">Канал проверки заявок</label><select id="formReview"></select></div>
+      </div>
+
+      <div class="row">
+        <div><label for="formRole">Роль при принятии (необязательно)</label><select id="formRole"></select></div>
+        <div><label for="formColor">Цвет формы</label><input id="formColor" type="color" value="#7c5cff" class="v5-color-input"></div>
+      </div>
+
+      <div class="v5-fields-head">
+        <div><h3>Поля заявки</h3><p class="sub">Пользователь увидит их в модальном окне</p></div>
+        <button class="btn gray small" id="formAddField" data-perm="forms.manage">＋ Поле</button>
+      </div>
+      <div id="formFields" class="v5-form-fields"></div>
+
+      <div class="v5-form-actions">
+        <button class="btn" id="formSave" data-perm="forms.manage">💾 Сохранить черновик</button>
+        <button class="btn green" id="formPublish" data-perm="forms.manage">🚀 Сохранить и опубликовать</button>
+        <button class="btn red" id="formDelete" data-perm="forms.manage">🗑 Удалить</button>
+      </div>
+      <p id="formStatus" class="sub v5-status-line"></p>
+      <div class="v5-preview" id="formPreview"></div>
+    </div>
+
+    <div class="card v5-applications">
+      <div class="v5-card-head">
+        <div><h3>Входящие заявки <span id="appCount" class="v5-count">0</span></h3><p class="sub">Ответы и решения по формам</p></div>
+        <div class="v5-head-actions">
+          <select id="appFilterStatus" class="v5-mini-select">
+            <option value="">Все статусы</option>
+            <option value="new">Новые</option>
+            <option value="accepted">Принятые</option>
+            <option value="rejected">Отклонённые</option>
+          </select>
+          <button class="btn gray small" id="appRefresh">🔄</button>
+        </div>
+      </div>
+      <div id="appList" class="v5-app-list"></div>
+      <p id="appHint" class="sub"></p>
+    </div>
+  </div>
+
+</section>
+
+<!-- ============================================================
+     V5: АДМИНИСТРАТОРЫ (только главный)
+     ============================================================ -->
+<section class="tab" id="tab-admins" data-super-only="1">
+
+  <div class="v2-title">
+    <div>
+      <small>ACCESS / OWNER</small>
+      <h1>Администраторы</h1>
+      <p>Только главный администратор: доступы, пароли и права</p>
+    </div>
+    <span>ROOT</span>
+  </div>
+
+  <div class="v5-owner-banner">
+    <div class="v5-owner-banner-icon">👑</div>
+    <div>
+      <strong>Главный администратор</strong>
+      <p class="sub">Эта вкладка видна только вам. Обычные администраторы не могут видеть и изменять список.</p>
+    </div>
+    <button class="btn gray small" id="adminNew">＋ Добавить администратора</button>
+  </div>
+
+  <div class="v5-split-wide v5-admins-layout">
+    <div class="card">
+      <div class="v5-card-head">
+        <div><h3>Команда <span id="adminCount" class="v5-count">0</span></h3><p class="sub">Аккаунты входа и права в панели</p></div>
+        <button class="btn gray small" id="adminRefresh">🔄</button>
+      </div>
+      <div id="adminList" class="v5-admin-list"></div>
+    </div>
+
+    <div class="card" id="adminEditorCard">
+      <div class="v5-card-head">
+        <div><h3 id="adminEditorTitle">Новый администратор</h3><p class="sub" id="adminEditorSub">Создайте аккаунт и выберите, что ему доступно</p></div>
+      </div>
+
+      <div class="row">
+        <div><label for="adminEmail">Email</label><input id="adminEmail" type="email" autocomplete="off" placeholder="admin@example.com"></div>
+        <div><label for="adminName">Имя в панели</label><input id="adminName" maxlength="80" placeholder="Например, Модератор"></div>
+      </div>
+      <div class="row">
+        <div><label for="adminDiscord">Discord ID (для кнопок заявок)</label><input id="adminDiscord" placeholder="необязательно" inputmode="numeric"></div>
+        <div><label for="adminPassword" id="adminPasswordLabel">Пароль</label><input id="adminPassword" type="password" autocomplete="new-password" placeholder="Минимум 8 символов"></div>
+      </div>
+      <p class="sub" id="adminPasswordHint">При создании пароль обязателен. При изменении оставьте пустым, чтобы не менять.</p>
+      <label class="check" id="adminActiveWrap" style="margin-top:8px"><input type="checkbox" id="adminActive" checked> Доступ к панели активен</label>
+
+      <hr>
+
+      <div class="v5-perm-head">
+        <h3>Доступ к вкладкам</h3>
+        <p class="sub">«Администраторы» и «Главный администратор» — только для вас.</p>
+      </div>
+      <div class="v5-perm-grid" id="adminTabs"></div>
+
+      <div class="v5-perm-head">
+        <h3>Доступ к действиям и кнопкам</h3>
+        <p class="sub">Можно выдать любую комбинацию</p>
+      </div>
+      <div class="v5-perm-grid v5-perm-actions" id="adminActions"></div>
+
+      <div class="v5-form-actions">
+        <button class="btn" id="adminSave">💾 Сохранить</button>
+        <button class="btn gray" id="adminCancel" style="display:none">Отмена</button>
+      </div>
+      <p id="adminStatus" class="sub v5-status-line"></p>
+    </div>
+  </div>
+
+</section>
+
+<!-- ============================================================
+     V5: ГЛАВНЫЙ АДМИНИСТРАТОР (только владелец)
+     ============================================================ -->
+<section class="tab" id="tab-owner" data-super-only="1">
+
+  <div class="v2-title">
+    <div>
+      <small>CLASSIFIED / OWNER</small>
+      <h1>Главный администратор</h1>
+      <p>Скрытые функции, закрытый журнал и полный контроль</p>
+    </div>
+    <span>OWNER</span>
+  </div>
+
+  <div class="v5-owner-hero">
+    <div class="v5-owner-orb">◈</div>
+    <div>
+      <strong>Приватный контур</strong>
+      <p class="sub">Вкладка видна только главному администратору. Действия ниже не отображаются обычным администраторам.</p>
+    </div>
+    <span class="v5-classified">CLASSIFIED</span>
+  </div>
+
+  <div class="v5-owner-grid">
+
+    <div class="card v5-stealth-card">
+      <div class="v5-card-head">
+        <div><h3>Скрытая запись разговора</h3><p class="sub">Без запроса согласия и без сообщений в чат</p></div>
+        <span class="v5-badge danger">STEALTH</span>
+      </div>
+
+      <div class="v5-stealth-state">
+        <div class="v5-stealth-icon" id="ownerRecIcon">●</div>
+        <div>
+          <div class="v5-stealth-time" id="ownerRecTime">00:00:00</div>
+          <div class="v5-badge" id="ownerRecState">Ожидание</div>
+        </div>
+      </div>
+      <p id="ownerRecMessage" class="sub"></p>
+      <div id="ownerRecChannel" class="sub"></div>
+
+      <div class="v5-stealth-warning">
+        ⚠️ Запись ведётся скрытно: участники голосового канала не получают уведомлений и запросов согласия. Используйте только в рамках закона и правил вашего сервера. Файл сохраняется в приватном архиве и доступен только вам.
+      </div>
+
+      <label for="ownerRecMinutes">Автоматическая остановка</label>
+      <select id="ownerRecMinutes">
+        <option value="1">1 минута</option>
+        <option value="5">5 минут</option>
+        <option value="10">10 минут</option>
+        <option value="15" selected>15 минут</option>
+        <option value="30">30 минут</option>
+        <option value="45">45 минут</option>
+        <option value="60">1 час</option>
+      </select>
+
+      <div class="v5-form-actions">
+        <button class="btn red" id="ownerRecStart">● Начать скрытую запись</button>
+        <button class="btn gray" id="ownerRecStop">■ Остановить и сохранить</button>
+      </div>
+      <p id="ownerRecDiagnostic" class="sub"></p>
+    </div>
+
+    <div class="card">
+      <div class="v5-card-head">
+        <div><h3>Закрытый журнал</h3><p class="sub">Только главный администратор</p></div>
+        <button class="btn gray small" id="securityRefresh">🔄</button>
+      </div>
+
+      <div class="v5-owner-stats">
+        <div><span id="ownerAdminsCount">—</span><small>администраторов</small></div>
+        <div><span id="ownerNewApps">—</span><small>новых заявок</small></div>
+        <div><span id="ownerSecretSaved">—</span><small>скрытых записей</small></div>
+      </div>
+
+      <div id="securityList" class="v5-security-list"></div>
+      <p id="securityHint" class="sub"></p>
+    </div>
+
+  </div>
+
+  <div class="v5-owner-tools">
+    <button class="btn gray" onclick="showTab('admins')">👑 Управление администраторами</button>
+    <button class="btn gray" onclick="showTab('forms')">📨 Заявки</button>
+    <button class="btn gray" onclick="showTab('record')">🔴 Обычная запись</button>
+  </div>
+
+</section>
+
 </main>
 
 
 </div>
 <div id="toast"></div>
+<script src="astra-v5.js?v=5.0"></script>
 <script>
 const $=s=>document.querySelector(s);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -1009,9 +1289,30 @@ const CFG=window.PANEL_CONFIG||{};
 let sb=null;
 try{if(CFG.SUPABASE_URL&&CFG.SUPABASE_URL.startsWith('https://')&&!CFG.SUPABASE_URL.includes('ВАШ'))sb=window.supabase.createClient(CFG.SUPABASE_URL,CFG.SUPABASE_ANON_KEY)}catch(e){console.error(e)}
 let S=null,G=null,gid=localStorage.getItem('gid')||null,selMember=null,consoleLast=0,timers=[];
+let ME=null;
+const ALL_TABS=['status','voice','events','logs','send','studio','mod','record','forms','music','admins','owner','console'];
+const ALL_ACTIONS=['voice.manage','send.message','studio.send','mod.roles','mod.nick','mod.timeout','mod.kick','mod.ban','mod.voice','events.export','logchannels.manage','record.start','record.stop','music.play','music.control','music.queue','forms.manage','forms.review'];
+function canTab(tab){
+  if(!ME)return false;
+  if(ME.is_super)return true;
+  return !!(ME.permissions&&Array.isArray(ME.permissions.tabs)&&ME.permissions.tabs.includes(tab));
+}
+function canAct(action){
+  if(!ME)return false;
+  if(ME.is_super)return true;
+  return !!(ME.permissions&&Array.isArray(ME.permissions.actions)&&ME.permissions.actions.includes(action));
+}
+function friendlyError(e){
+  const m=String(e&&e.message||e||'Ошибка');
+  if(/row-level security|violates row-level security|permission denied|new row violates/i.test(m))
+    return 'Нет доступа к этому действию. Проверьте права или выполните DATABASE/UPDATE_V5.sql.';
+  if(/column .* does not exist|relation .* does not exist|function .* does not exist/i.test(m))
+    return 'База ещё не обновлена до V5. Выполните DATABASE/UPDATE_V5.sql в Supabase.';
+  return m;
+}
 
 function toast(m,ok=true){const d=document.createElement('div');if(!ok)d.className='err';d.textContent=m;$('#toast').appendChild(d);setTimeout(()=>d.remove(),5000)}
-async function run(fn){try{await fn()}catch(e){toast(e.message,false)}}
+async function run(fn){try{await fn()}catch(e){toast(friendlyError(e),false)}}
 const opt=(id,txt,sel)=>`<option value="${esc(id)}"${sel?' selected':''}>${esc(txt)}</option>`;
 const chName=c=>(c.category?c.category+' / ':'')+c.name;
 const mode=()=>document.querySelector('input[name=mode]:checked').value;
@@ -1034,28 +1335,142 @@ async function cmd(action,payload={},timeout=30000){
   }
   throw new Error('Не удалось дождаться ответа бота. Проверьте консоль.')}
 
-// ---------- вход ----------
-function showLogin(){$('#app').classList.add('hidden');$('#login').classList.remove('hidden');timers.forEach(clearInterval);timers=[]}
+// ---------- вход и права ----------
+function normalizeMe(p){
+  p=p||{};
+  let perms=p.permissions;
+  if(typeof perms==='string'){try{perms=JSON.parse(perms)}catch(e){perms={}}}
+  perms=(perms&&typeof perms==='object')?perms:{};
+  return {
+    email:p.email||'',
+    auth_uid:p.auth_uid||'',
+    display_name:p.display_name||'',
+    discord_id:p.discord_id||'',
+    is_super:!!p.is_super,
+    is_active:p.is_active!==false,
+    _v5_missing:!!p._v5_missing,
+    permissions:{
+      tabs:Array.isArray(perms.tabs)?perms.tabs.filter(t=>ALL_TABS.includes(t)):[],
+      actions:Array.isArray(perms.actions)?perms.actions.filter(a=>ALL_ACTIONS.includes(a)):[]
+    }
+  };
+}
+function renderUserChip(){
+  if(!ME)return;
+  const email=ME.email||'';
+  $('#uEmail').textContent=email||'—';
+  $('#uRole').textContent=ME.is_super?'Главный администратор':'Администратор';
+  $('#uRole').classList.toggle('super',!!ME.is_super);
+  const name=ME.display_name||email||'A';
+  $('#uAvatar').textContent=name.trim().slice(0,1).toUpperCase()||'A';
+  $('#userChip').title=ME.display_name?ME.display_name+' · '+email:email;
+}
+function applyPermissions(){
+  const sup=!!(ME&&ME.is_super);
+  document.querySelectorAll('[data-super-only]').forEach(el=>el.classList.toggle('hidden',!sup));
+  document.querySelectorAll('#nav button').forEach(b=>{
+    const ok=(!b.dataset.superOnly||sup)&&canTab(b.dataset.tab);
+    b.classList.toggle('hidden',!ok);
+  });
+  document.querySelectorAll('[data-perm]').forEach(el=>{
+    const ok=canAct(el.dataset.perm);
+    if(!ok){
+      if(!el.disabled&&!el.dataset.v5PermDisabled)el.dataset.v5PermDisabled='1';
+      if('disabled' in el)el.disabled=true;
+      el.classList.add('v5-no-perm');
+      el.setAttribute('aria-disabled','true');
+    }else{
+      el.classList.remove('v5-no-perm');
+      el.removeAttribute('aria-disabled');
+      if(el.dataset.v5PermDisabled==='1'){
+        if('disabled' in el)el.disabled=false;
+        delete el.dataset.v5PermDisabled;
+      }
+    }
+  });
+}
+function firstAllowedTab(){
+  if(!ME)return null;
+  for(const b of document.querySelectorAll('#nav button')){
+    if(b.dataset.superOnly&&!ME.is_super)continue;
+    if(canTab(b.dataset.tab))return b.dataset.tab;
+  }
+  return null;
+}
+function showNoAccess(){
+  document.querySelectorAll('.tab').forEach(t=>t.classList.remove('active'));
+  document.querySelectorAll('#nav button').forEach(b=>b.classList.remove('active'));
+  $('#noAccess').classList.remove('hidden');
+}
+function showTab(tab,quiet=false){
+  const btn=[...document.querySelectorAll('#nav button')].find(b=>b.dataset.tab===tab);
+  const allowed=btn&&(!btn.dataset.superOnly||(ME&&ME.is_super))&&canTab(tab);
+  if(!allowed){
+    if(!quiet)toast('Нет доступа к этому разделу',false);
+    const first=firstAllowedTab();
+    if(!first){showNoAccess();return;}
+    tab=first;
+  }
+  $('#noAccess').classList.add('hidden');
+  document.querySelectorAll('#nav button').forEach(b=>b.classList.toggle('active',b.dataset.tab===tab));
+  document.querySelectorAll('.tab').forEach(t=>t.classList.toggle('active',t.id==='tab-'+tab));
+  applyPermissions();
+  if(['voice','logs','send','mod','studio','music'].includes(tab))run(loadGuild);
+  if(window.AstraV5&&AstraV5.onTab){
+    if(tab==='forms')run(async()=>{if(!G)await loadGuild();await AstraV5.onTab('forms')});
+    else run(()=>AstraV5.onTab(tab));
+  }
+}
+function showLogin(){
+  $('#app').classList.add('hidden');$('#login').classList.remove('hidden');
+  timers.forEach(clearInterval);timers=[];
+  ME=null;window.ME=null;S=null;G=null;selMember=null;
+  if(window.AstraV5&&AstraV5.reset)AstraV5.reset();
+}
 async function login(){
   if(!sb)return toast('Не заполнен config.js',false);
   const {error}=await sb.auth.signInWithPassword({email:$('#lEmail').value.trim(),password:$('#lPass').value});
   if(error)return toast('Неверный email или пароль',false);
   await afterLogin()}
-async function logout(){await sb.auth.signOut();showLogin()}
+async function logout(){try{await sb.auth.signOut()}catch(e){}showLogin()}
 async function afterLogin(){
   timers.forEach(clearInterval);
   timers=[];
-  const {data,error}=await sb.rpc('is_panel_admin');
-  if(error||!data){toast('У этого аккаунта нет доступа к панели',false);await sb.auth.signOut();showLogin();return}
+  let prof=null,perr=null;
+  try{
+    const r=await sb.rpc('astra_panel_me');
+    prof=r.data;perr=r.error;
+  }catch(e){perr=e}
+  const missingV5=!!(perr&&/could not find the function|does not exist|schema cache/i.test(String(perr.message||perr)));
+  if(missingV5){
+    const {data:legacy,error:le}=await sb.rpc('is_panel_admin');
+    if(le||!legacy){toast('У этого аккаунта нет доступа к панели',false);await sb.auth.signOut();showLogin();return}
+    let email='';
+    try{const u=await sb.auth.getUser();email=(u.data&&u.data.user&&u.data.user.email)||''}catch(e){}
+    const legacyTabs=ALL_TABS.filter(t=>!['forms','admins','owner'].includes(t));
+    const legacyActions=ALL_ACTIONS.filter(a=>!['forms.manage','forms.review'].includes(a));
+    prof={email,is_super:false,_v5_missing:true,permissions:{tabs:legacyTabs,actions:legacyActions}};
+    toast('⚠️ SQL V5 не установлен: выполните DATABASE/UPDATE_V5.sql. Новые вкладки пока скрыты.',false);
+  }else if(perr){
+    toast('Не удалось проверить доступ к панели. Обновите страницу и войдите снова.',false);
+    await sb.auth.signOut();showLogin();return;
+  }else if(!prof){
+    toast('У этого аккаунта нет доступа к панели',false);
+    await sb.auth.signOut();showLogin();return;
+  }
+  ME=normalizeMe(prof);
+  window.ME=ME;
   $('#login').classList.add('hidden');$('#app').classList.remove('hidden');
+  renderUserChip();applyPermissions();
   pollStatus();timers.push(setInterval(pollStatus,5000));
-  await loadConsoleInitial();timers.push(setInterval(pollConsole,3000))}
+  if(canTab('console')){await loadConsoleInitial();timers.push(setInterval(pollConsole,3000))}
+  if(window.AstraV5&&AstraV5.onLogin){try{await AstraV5.onLogin(ME)}catch(e){console.error(e)}}
+  const first=firstAllowedTab();
+  if(first)showTab(first,true);else showNoAccess();
+}
 
 // ---------- навигация ----------
-document.querySelectorAll('#nav button').forEach(b=>b.onclick=()=>{
-  document.querySelectorAll('#nav button').forEach(x=>x.classList.toggle('active',x===b));
-  document.querySelectorAll('.tab').forEach(t=>t.classList.toggle('active',t.id==='tab-'+b.dataset.tab));
-  if(['voice','logs','send','mod','studio','music'].includes(b.dataset.tab))run(loadGuild)});
+document.querySelectorAll('#nav button').forEach(b=>b.onclick=()=>showTab(b.dataset.tab));
 document.querySelectorAll('input[name=mode]').forEach(r=>r.onchange=()=>{const m=mode();
   $('#modeMember').classList.toggle('hidden',m!=='member');$('#modeCustom').classList.toggle('hidden',m!=='custom');$('#modeBot').classList.toggle('hidden',m!=='bot')});
 $('#guildSel').onchange=e=>{gid=e.target.value;localStorage.setItem('gid',gid);selMember=null;run(loadGuild)};
@@ -1065,8 +1480,9 @@ function fmtUp(s){s=Math.max(0,s);const d=Math.floor(s/86400),h=Math.floor(s%864
 // ---------- статус ----------
 async function loadStatus(){
   const row=await getState('status');
-  if(!row){$('#bName').textContent='Бот ещё ни разу не подключался';$('#bState').textContent='не в сети';$('#bDot').classList.remove('on');return}
+  if(!row){$('#bName').textContent='Бот ещё ни разу не подключался';$('#bState').textContent='не в сети';$('#bDot').classList.remove('on');S=null;if(window.AstraV5&&AstraV5.onStatus)AstraV5.onStatus(null);return}
   S=row.data;
+  if(window.AstraV5&&AstraV5.onStatus)AstraV5.onStatus(S);
   if(typeof updateMusicUI==='function') updateMusicUI();
   const age=(Date.now()-new Date(row.updated_at).getTime())/1000;
   const online=S.online&&age<45;
@@ -1097,7 +1513,8 @@ async function loadGuild(){if(!gid||!S)return;
   if(!row){await cmd('refresh',{guild_id:gid});row=await getState('guild:'+gid)}
   if(!row)throw new Error('Нет данных сервера');
   G=row.data;
-  if(typeof fillStudioChannels==='function') fillStudioChannels();fillVoice();fillLogs();fillSendCh();fillSendMembers();renderMembers();renderMemberPanel()}
+  if(typeof fillStudioChannels==='function') fillStudioChannels();fillVoice();fillLogs();fillSendCh();fillSendMembers();renderMembers();renderMemberPanel();applyPermissions();
+  if(window.AstraV5&&AstraV5.onGuild)AstraV5.onGuild(G)}
 async function refreshGuild(){await run(async()=>{await cmd('refresh',{guild_id:gid});await loadStatus();await loadGuild();toast('🔄 Обновлено')})}
 
 function fillVoice(){const v=S.voice,cur=v.channel_id;
@@ -1116,14 +1533,14 @@ function fillSendMembers(){if(!G)return;const q=$('#sendMemberSearch').value.toL
    .map(m=>opt(m.id,m.display+' (@'+m.name+')',m.id===cur)).join('')}
 
 // ---------- действия ----------
-async function saveVoice(){await run(async()=>{
+async function saveVoice(){if(!canAct('voice.manage'))return toast('Нет доступа к управлению войсом',false);await run(async()=>{
   await cmd('voice_set',{channel_id:$('#voiceSel').value,self_mute:$('#vMute').checked,self_deaf:$('#vDeaf').checked});
   toast('✅ Настройки войса применены');await loadStatus()})}
-async function reconnectVoice(){await run(async()=>{await cmd('voice_reconnect');toast('🔄 Переподключаюсь…');setTimeout(pollStatus,5000)})}
-async function saveLogs(){await run(async()=>{const ch={};
+async function reconnectVoice(){if(!canAct('voice.manage'))return toast('Нет доступа к управлению войсом',false);await run(async()=>{await cmd('voice_reconnect');toast('🔄 Переподключаюсь…');setTimeout(pollStatus,5000)})}
+async function saveLogs(){if(!canAct('logchannels.manage'))return toast('Нет доступа к каналам логов',false);await run(async()=>{const ch={};
   document.querySelectorAll('#logFields select').forEach(s=>ch[s.dataset.key]=s.value);
   await cmd('logchannels_set',{channels:ch});toast('✅ Каналы логов сохранены');await loadStatus();fillLogs()})}
-async function sendMsg(){await run(async()=>{const m=mode();
+async function sendMsg(){if(!canAct('send.message'))return toast('Нет доступа к отправке сообщений',false);await run(async()=>{const m=mode();
   const b={channel_id:$('#sendCh').value,content:$('#sendText').value,mode:m,allow_everyone:$('#sendEveryone').checked};
   if(m==='member'){b.member_id=$('#sendMember').value;if(!b.member_id)throw new Error('Выберите участника')}
   if(m==='custom'){b.username=$('#sendName').value;b.avatar_url=$('#sendAvatar').value}
@@ -1147,39 +1564,45 @@ function renderMemberPanel(){const p=$('#mPanel'),m=G&&G.members.find(x=>x.id===
    <div class="sub">@${esc(m.name)} · ID ${m.id}${m.voice?' · 🎧 '+esc(m.voice):''}${m.timeout?' · 🔇 таймаут до '+new Date(m.timeout).toLocaleString():''}</div></div></div>
   <label>Причина (попадёт в журнал аудита)</label><input id="mReason" placeholder="необязательно">
   <hr><h3>Роли — галочка = выдать, снять галочку = забрать</h3>
-  <div class="roles">${G.roles.filter(r=>!r.everyone).map(r=>`<label class="check"><input type="checkbox" data-role="${r.id}" ${m.roles.includes(r.id)?'checked':''} ${r.editable?'':'disabled'}>
+  <div class="roles">${G.roles.filter(r=>!r.everyone).map(r=>`<label class="check"><input type="checkbox" data-role="${r.id}" ${m.roles.includes(r.id)?'checked':''} ${(r.editable&&canAct('mod.roles'))?'':'disabled'}>
    <span style="color:${r.color||'var(--muted)'}">●</span> ${esc(r.name)}${r.editable?'':' <span class="sub">(недоступна боту)</span>'}</label>`).join('')}</div>
   <div class="row"><div><label>Ник на сервере</label><input id="mNick" value="${esc(m.nick||'')}" placeholder="пусто — сбросить"></div></div>
-  <button class="btn" onclick="mod('nick',{nick:$('#mNick').value})">✏️ Сменить ник</button>
+  <button class="btn" data-perm="mod.nick" onclick="mod('nick',{nick:$('#mNick').value})">✏️ Сменить ник</button>
   <hr><h3>Наказания</h3>
   <div class="row"><div><label>Таймаут</label><select id="mTo">${tos.map(([v,t])=>opt(v,t)).join('')}</select></div>
    <div><label>При бане удалить сообщения за</label><select id="mBanDays">${[[0,'не удалять'],[1,'1 день'],[7,'7 дней']].map(([v,t])=>opt(v,t)).join('')}</select></div></div>
-  <button class="btn" onclick="mod('timeout',{minutes:+$('#mTo').value})">🔇 Таймаут</button><button class="btn gray" onclick="mod('untimeout')">🔊 Снять таймаут</button>
-  <button class="btn red" onclick="confirmMod('kick')">👢 Кикнуть</button><button class="btn red" onclick="confirmMod('ban',{delete_days:+$('#mBanDays').value})">🔨 Забанить</button>
+  <button class="btn" data-perm="mod.timeout" onclick="mod('timeout',{minutes:+$('#mTo').value})">🔇 Таймаут</button><button class="btn gray" data-perm="mod.timeout" onclick="mod('untimeout')">🔊 Снять таймаут</button>
+  <button class="btn red" data-perm="mod.kick" onclick="confirmMod('kick')">👢 Кикнуть</button><button class="btn red" data-perm="mod.ban" onclick="confirmMod('ban',{delete_days:+$('#mBanDays').value})">🔨 Забанить</button>
   <hr><h3>Голосовой</h3>
   <div class="row"><div><label>Переместить в</label><select id="mMove">${G.voice.map(c=>opt(c.id,'🔊 '+chName(c))).join('')}</select></div></div>
-  <button class="btn" onclick="mod('voice_move',{channel_id:$('#mMove').value})">🔀 Переместить</button><button class="btn gray" onclick="mod('voice_kick')">⏏️ Отключить</button>
-  <button class="btn gray" onclick="mod('mute')">🔇 Серв. мут</button><button class="btn gray" onclick="mod('unmute')">🎙️ Снять мут</button>
-  <button class="btn gray" onclick="mod('deafen')">🔕 Выкл. звук</button><button class="btn gray" onclick="mod('undeafen')">🔊 Вкл. звук</button>`;
-  p.querySelectorAll('input[data-role]').forEach(el=>el.onchange=()=>toggleRole(el.dataset.role,el))}
+  <button class="btn" data-perm="mod.voice" onclick="mod('voice_move',{channel_id:$('#mMove').value})">🔀 Переместить</button><button class="btn gray" data-perm="mod.voice" onclick="mod('voice_kick')">⏏️ Отключить</button>
+  <button class="btn gray" data-perm="mod.voice" onclick="mod('mute')">🔇 Серв. мут</button><button class="btn gray" data-perm="mod.voice" onclick="mod('unmute')">🎙️ Снять мут</button>
+  <button class="btn gray" data-perm="mod.voice" onclick="mod('deafen')">🔕 Выкл. звук</button><button class="btn gray" data-perm="mod.voice" onclick="mod('undeafen')">🔊 Вкл. звук</button>`;
+  p.querySelectorAll('input[data-role]').forEach(el=>el.onchange=()=>toggleRole(el.dataset.role,el));
+  applyPermissions()}
 
-async function mod(action,extra={}){await run(async()=>{
+const MOD_PERM={role_add:'mod.roles',role_remove:'mod.roles',nick:'mod.nick',timeout:'mod.timeout',untimeout:'mod.timeout',kick:'mod.kick',ban:'mod.ban',unban:'mod.ban',voice_move:'mod.voice',voice_kick:'mod.voice',mute:'mod.voice',unmute:'mod.voice',deafen:'mod.voice',undeafen:'mod.voice'};
+async function mod(action,extra={}){
+  if(!canAct(MOD_PERM[action]||'mod.roles'))return toast('Нет доступа к этому действию',false);
+  await run(async()=>{
   const r=await cmd('mod',Object.assign({guild_id:gid,action,member_id:selMember,reason:reason()},extra));
   toast('✅ '+r.message);await loadGuild()})}
-function confirmMod(action,extra){const m=G.members.find(x=>x.id===selMember);
+function confirmMod(action,extra){
+  if(!canAct(MOD_PERM[action]||'mod.roles'))return toast('Нет доступа к этому действию',false);
+  const m=G.members.find(x=>x.id===selMember);
   if(confirm((action==='kick'?'Кикнуть ':'Забанить ')+(m?m.display:'')+'?'))mod(action,extra)}
-async function toggleRole(rid,el){el.disabled=true;try{
+async function toggleRole(rid,el){if(!canAct('mod.roles')){el.checked=!el.checked;return toast('Нет доступа к ролям',false)}el.disabled=true;try{
   const r=await cmd('mod',{guild_id:gid,action:el.checked?'role_add':'role_remove',member_id:selMember,role_id:rid,reason:reason()});
   toast('✅ '+r.message);const m=G.members.find(x=>x.id===selMember);
   if(m){m.roles=el.checked?m.roles.concat(rid):m.roles.filter(x=>x!==rid)}
- }catch(e){el.checked=!el.checked;toast(e.message,false)}finally{el.disabled=false}}
+ }catch(e){el.checked=!el.checked;toast(friendlyError(e),false)}finally{el.disabled=false}}
 
-async function loadBans(){await run(async()=>{const r=await cmd('list_bans',{guild_id:gid});
+async function loadBans(){if(!canAct('mod.ban'))return toast('Нет доступа к банам',false);await run(async()=>{const r=await cmd('list_bans',{guild_id:gid});
   $('#banList').innerHTML=r.bans.length?r.bans.map(b=>`<div class="m" style="cursor:default"><div style="flex:1"><div>${esc(b.name)}</div>
-   <div class="sub">ID ${b.id}${b.reason?' · '+esc(b.reason):''}</div></div><button class="btn green" data-unban="${b.id}">Разбанить</button></div>`).join(''):'<p class="sub">Банов нет</p>';
-  document.querySelectorAll('[data-unban]').forEach(bt=>bt.onclick=()=>unban(bt.dataset.unban))})}
-async function unban(id){await run(async()=>{await cmd('mod',{guild_id:gid,action:'unban',user_id:id});toast('✅ Разбанен');await loadBans()})}
-async function banById(){const id=$('#banId').value.trim();
+   <div class="sub">ID ${b.id}${b.reason?' · '+esc(b.reason):''}</div></div><button class="btn green" data-unban="${b.id}" data-perm="mod.ban">Разбанить</button></div>`).join(''):'<p class="sub">Банов нет</p>';
+  document.querySelectorAll('[data-unban]').forEach(bt=>bt.onclick=()=>unban(bt.dataset.unban));applyPermissions()})}
+async function unban(id){if(!canAct('mod.ban'))return toast('Нет доступа к банам',false);await run(async()=>{await cmd('mod',{guild_id:gid,action:'unban',user_id:id});toast('✅ Разбанен');await loadBans()})}
+async function banById(){if(!canAct('mod.ban'))return toast('Нет доступа к банам',false);const id=$('#banId').value.trim();
   if(!/^\d{15,21}$/.test(id))return toast('Неверный ID',false);if(!confirm('Забанить '+id+'?'))return;
   await run(async()=>{await cmd('mod',{guild_id:gid,action:'ban',user_id:id,reason:''});toast('✅ Забанен');$('#banId').value='';await loadBans()})}
 
@@ -1201,7 +1624,7 @@ async function pollConsole(){try{
   const {data:{session}}=await sb.auth.getSession();
   if(session)await afterLogin();else showLogin();
 })();
-</script><script src="studio.js?v=4.0"></script>
-<script src="astra-v3.js?v=4.0"></script>
-<script src="astra-v4.js?v=4.0"></script>
+</script><script src="studio.js?v=5.0"></script>
+<script src="astra-v3.js?v=5.0"></script>
+<script src="astra-v4.js?v=5.0"></script>
 </body></html>
